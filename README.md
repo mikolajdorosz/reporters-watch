@@ -25,13 +25,3 @@ Dokumentacja projektu została podzielona na dwie części:
 
 - [Instrukcja użytkownika](docs/USER_GUIDE.md) – instalacja, uruchomienie i obsługa aplikacji krok po kroku.
 - [Dokumentacja techniczna](docs/TECH_DOC.md) – architektura systemu, wykorzystane technologie, komponenty i sposób działania aplikacji.
-
-## Zrzuty ekranu
-
-Przykładowe widoki aplikacji:
-
-<!-- Dodaj tutaj zrzuty ekranu lub mockupy -->
-
-## Repozytorium
-
-[ReportersWatch – GitHub](https://github.com/mikolajdorosz/reporters-watch)
