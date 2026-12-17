@@ -5,7 +5,7 @@
 - Git.
 - Docker z Docker Compose v2 (Docker Desktop lub Docker Engine + Compose).
 - Python 3.12 lub nowszy.
-- FFmpeg dostępny w `PATH` — potrzebny do przygotowania plików demonstracyjnych.
+- (Opcjonalnie) FFmpeg dostępny w `PATH` — potrzebny do przygotowania plików demonstracyjnych.
 - Połączenie z Internetem przy pierwszym pobieraniu obrazów, zależności i modeli.
 
 ## 2. Instalacja i uruchomienie
@@ -87,7 +87,7 @@ Następnie wykonaj:
 
 ```bash
 docker compose down
-docker compose up --build
+docker compose up
 ```
 
 ## 3. Konta demonstracyjne
@@ -110,11 +110,16 @@ Dane kont znajdują się lokalnie w `secrets/demo-accounts.json`. Każde konto m
 ### 4.1. Import materiału
 
 1. Zaloguj się i wybierz **„Nowe zadanie”**.
+
+![login.png](screenshots/login.png)
+
 2. Przeciągnij jeden plik do pola importu albo wybierz go z dysku.
 3. Zaznacz co najmniej jedną cechę: **FACE**, **TEXT** lub **VOICE**.
 4. Sprawdź dostępność workera i adapterów. W razie potrzeby wybierz **„Odśwież dostępność funkcji”**.
 5. Opcjonalnie wybierz profil reportera. W wersji demonstracyjnej jest to kontrolowany placeholder, a nie rozpoznawanie biometryczne.
 6. Wybierz **„Rozpocznij anonimizację”**.
+
+![new-task.png](screenshots/new-task.png)
 
 **Obsługiwane wejścia:** MP4 (H.264/H.265 i AAC), MOV (H.264/H.265 i AAC) oraz MP3. MOV jest normalizowany do MP4; wynik MP3 pozostaje MP3.
 
@@ -132,6 +137,10 @@ Dane kont znajdują się lokalnie w `secrets/demo-accounts.json`. Każde konto m
 | `SAFE_BLOCKED` | System zablokował wynik, bo nie może potwierdzić bezpiecznego przetworzenia. |
 | `EXPIRED` | Upłynął termin przechowywania materiału. |
 
+![my-tasks.png](screenshots/my-tasks.png)
+
+![processing-task.png](screenshots/processing-task.png)
+
 ### 4.3. Przegląd i korekta masek
 
 Otwórz zadanie ze statusem `IN_REVIEW`. W widoku materiału dostępne są odtwarzacz, oś czasu, lista zdarzeń i narzędzia edycji.
@@ -145,15 +154,22 @@ Otwórz zadanie ze statusem `IN_REVIEW`. W widoku materiału dostępne są odtwa
 
 Zmiany w edytorze są lokalne, dopóki nie wybierzesz **„Zapisz wszystkie korekty”**.
 
+![reviewing-task.png](screenshots/reviewing-task.png)
+
 ### 4.4. Weryfikacja chronionego fragmentu
 
 Niektóre wykrycia są oznaczone jako niepewne lub objęte maską bezpieczeństwa.
 
 1. Wybierz chroniony przedział na osi czasu lub w panelu zdarzeń i uruchom jego weryfikację.
 2. W standardowym trybie podaj świeży kod TOTP.
+
+![protected-frag.png](screenshots/protected-frag.png)
+
 3. Obejrzyj udostępniony fragment oryginału. Podgląd jest ograniczony czasowo (maks. 30 sekund) i odtwarzany bez dźwięku.
 4. Wróć do edytora i zaplanuj zastąpienie maski inną maską albo jej usunięcie, jeśli jest to uzasadnione.
 5. Wybierz **„Zapisz wszystkie korekty”**. Przy zmianie maski bezpieczeństwa podaj uzasadnienie i potwierdź, że obejrzałeś wskazany fragment.
+
+![uncovered-protected.png](screenshots/uncovered-protected.png)
 
 ### 4.5. Zatwierdzenie i eksport
 
@@ -163,6 +179,8 @@ Niektóre wykrycia są oznaczone jako niepewne lub objęte maską bezpieczeństw
 4. Wybierz **„Zatwierdź wersję”**.
 5. Po zatwierdzeniu wybierz **„Eksportuj wersję”**.
 
+![submit-export.png](screenshots/submit-export.png)
+
 ### 4.6. Odzyskanie oryginału
 
 1. Otwórz szczegóły zadania i wybierz **„Odzyskaj oryginał”**.
@@ -170,11 +188,17 @@ Niektóre wykrycia są oznaczone jako niepewne lub objęte maską bezpieczeństw
 3. Podaj świeży, nieużyty kod TOTP.
 4. Wybierz **„Potwierdź i pobierz oryginał”**.
 
+![recovery.png](screenshots/recovery.png)
+
 ### 4.7. Retencja i statystyki
 
 Domyślna retencja wynosi **24 godziny**. `ADMIN` może zmienić ją w sekcji **„Ustawienia”** na okres od **5 sekund do 7 dni**. Zmiana dotyczy nowych importów; nie zmienia terminów istniejących zadań.
 
+![settings.png](screenshots/settings.png)
+
 Widok **„Statystyki”** pokazuje m.in. liczbę zdarzeń i czas przetwarzania.
+
+![stats.png](screenshots/stats.png)
 
 ## 5. Najczęstsze problemy
 
@@ -189,8 +213,7 @@ Widok **„Statystyki”** pokazuje m.in. liczbę zdarzeń i czas przetwarzania.
 
 ## 6. Ograniczenia wersji beta
 
+- Pseudonimizacja nie działa poprawnie: pseudonimizacja twarzy działa częściowo i wykazuje błędy, natomiast próby pseudonimizacji głosu i tekstu kończą się błędami przetwarzania.
 - Brak obsługi transmisji RTSP na żywo.
 - Rozpoznawanie osób i mówców opiera się na danych demonstracyjnych, nie biometrii.
 - Brak produkcyjnego rozpoznawania reportera i detekcji tablic rejestracyjnych.
-- Docelowa skuteczność anonimizacji i wydajność 4K nie zostały potwierdzone testami.
-- Pitch-shift nie gwarantuje pełnej anonimizacji głosu.

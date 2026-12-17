@@ -26,7 +26,7 @@ flowchart LR
 | Obszar | Technologie |
 |---|---|
 | Frontend | React 19, TypeScript, Vite, Nginx |
-| Backend API | Python 3.12+, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Backend API | Python 3.12, FastAPI, Pydantic, SQLAlchemy, Alembic |
 | Baza danych | PostgreSQL 17 |
 | Kolejka i worker | Redis 7.2, RQ |
 | Przetwarzanie mediów | FFmpeg/FFprobe, PyAV, OpenCV, NumPy |
@@ -237,33 +237,7 @@ Mutacje wymagają sesji, uprawnień i zabezpieczenia CSRF. Backend ponownie wery
 - nie obejmuje kopii zapasowych;
 - nie zapewnia pełnego zestawu zabezpieczeń wymaganych przy przetwarzaniu rzeczywistych materiałów osobowych.
 
-## 11. Testy i kontrakty
-
-Testy są rozdzielone według komponentów:
-
-```bash
-# Backend
-python -m pytest -c backend/pyproject.toml backend/tests -q
-
-# Przetwarzanie mediów
-python -m pytest media_core/tests -q
-
-# Frontend — z katalogu frontend
-npm ci
-npm test
-npm run lint
-```
-
-Testy E2E frontendu uruchamia się z działającą aplikacją i skonfigurowanym Playwright:
-
-```bash
-cd frontend
-npm run test:e2e
-```
-
-Kontrakt API znajduje się w `contracts/openapi.json`, a wspólny wykaz statusów w `contracts/statuses.json`. Zmiany kontraktu należy synchronizować z klientem API frontendu.
-
-## 12. Ograniczenia wersji beta
+## 11. Ograniczenia wersji beta
 
 - **Import:** maksymalny rozmiar pliku wynosi 256 MB. Ograniczenia formatów, kodeków, rozdzielczości i czasu trwania określa sekcja 7.
 - **Przetwarzanie:** system korzysta z jednego `Worker` i lokalnego schedulera. Nie zapewnia wysokiej dostępności ani skalowania poziomego.
