@@ -154,7 +154,7 @@ test("beta saved correction regenerates version and approval gates binary export
   await expect(
     page.getByRole("button", { name: "Eksportuj wersję 1" }),
   ).toBeDisabled();
-  await page.getByRole("button", { name: "Dodaj lokalną maskę" }).click();
+  await page.locator(".editor-workspace").press("n");
   await page.getByText("Zaawansowane współrzędne", { exact: true }).click();
   await page.getByLabel("X (px)", { exact: true }).fill("40");
   await page.getByRole("button", { name: "Zapisz wszystkie korekty" }).click();

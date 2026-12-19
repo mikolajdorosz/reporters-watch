@@ -63,16 +63,18 @@ export default function RetentionSettings({
   }
   return (
     <section className="retention-panel" aria-labelledby="retention-heading">
-      <h2 id="retention-heading">Polityka retencji</h2>
-      <p>
-        Oryginały i wyniki wygasają według terminu zadania. Zmiana dotyczy
-        wyłącznie nowych importów.
-      </p>
-      {value !== null && (
+      <div className="setting-copy">
+        <h2 id="retention-heading">Polityka retencji</h2>
         <p>
-          Aktualna polityka: <strong>{value} s</strong>
+          Oryginały i wyniki wygasają według terminu zadania. Zmiana dotyczy
+          wyłącznie nowych importów.
         </p>
-      )}
+        {value !== null && (
+          <p className="setting-current">
+            Aktualna polityka: <strong className="mono">{value} s</strong>
+          </p>
+        )}
+      </div>
       {session.user.role === "ADMIN" && value !== null && (
         <form onSubmit={submit}>
           <label>

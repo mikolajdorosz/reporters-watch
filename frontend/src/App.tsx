@@ -5,9 +5,11 @@ import {
   useState,
   type FormEvent,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import * as api from "./api";
 import Dashboard from "./Dashboard";
+import { ThemeToggle } from "./ThemeToggle";
 
 function Login({
   onLogin,
@@ -64,83 +66,140 @@ function Login({
   }
   return (
     <section className="login">
-      <p className="eyebrow">ODPOWIEDZIALNA PUBLIKACJA</p>
-      <div className="login-mark" aria-hidden="true">
-        RW
-      </div>
-      <h1>Przestrzeń bezpiecznej redakcji.</h1>
-      <p className="login-intro">
-        Lokalne narzędzia do ochrony tożsamości w materiałach reporterskich.
-      </p>
-      <div className="login-card">
-        <span className="tag">Beta v0.1 · dostęp chroniony MFA</span>
-        <h2>Zaloguj się do redakcji</h2>
-        <p>
-          Użyj lokalnego konta i aktualnego kodu z aplikacji TOTP. Sesja
-          powstaje dopiero po sprawdzeniu obu składników.
+      <div className="login-hero" aria-hidden="true">
+        <div className="login-bars">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+        <p className="login-statement">
+          Tożsamość
+          <br />
+          zostaje
+          <br />
+          <mark>zaczerniona.</mark>
         </p>
-        <form onSubmit={submit} aria-busy={busy}>
-          <label>
-            Login
-            <input
-              name="login"
-              onChange={(event) => setLoginName(event.currentTarget.value)}
-              autoComplete="username"
-              required
-              maxLength={100}
-              disabled={busy}
-            />
-          </label>
-          <label>
-            Hasło
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={1024}
-              disabled={busy}
-            />
-          </label>
-          <label>
-            Kod TOTP
-            <input
-              name="totp"
-              type="password"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              minLength={6}
-              maxLength={6}
-              required={!testMode || loginName !== "test"}
-              disabled={busy}
-            />
-          </label>
-          {testMode && (
-            <p role="status">
-              Izolowany tryb testowy. Konto test może logować się bez TOTP.
-            </p>
-          )}
-          {error && (
-            <div role="alert" tabIndex={-1} ref={alert} className="form-error">
-              {error}
-            </div>
-          )}
-          <button disabled={busy}>
-            {busy ? "Weryfikowanie…" : "Zaloguj się"}
-          </button>
-          {busy && (
-            <span role="status">Trwa weryfikacja dwóch składników.</span>
-          )}
-        </form>
-        <small>
-          Prototyp akademicki. Korzystaj wyłącznie z syntetycznych nagrań. Brak
-          automatycznej biometrii.
-        </small>
+        <p className="login-note">
+          Ochrona tożsamości wymaga kontroli redaktora.
+        </p>
+      </div>
+      <div className="login-panel">
+        <div className="login-card">
+          <span className="tag">Beta v0.1 · dostęp chroniony MFA</span>
+          <h1>Przestrzeń bezpiecznej redakcji</h1>
+          <p className="login-intro">
+            Lokalne narzędzia do ochrony tożsamości w materiałach reporterskich.
+          </p>
+          <h2>Zaloguj się do redakcji</h2>
+          <p>
+            Użyj lokalnego konta i aktualnego kodu z aplikacji TOTP. Sesja
+            powstaje dopiero po sprawdzeniu obu składników.
+          </p>
+          <form onSubmit={submit} aria-busy={busy}>
+            <label>
+              Login
+              <input
+                name="login"
+                onChange={(event) => setLoginName(event.currentTarget.value)}
+                autoComplete="username"
+                required
+                maxLength={100}
+                disabled={busy}
+              />
+            </label>
+            <label>
+              Hasło
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={1024}
+                disabled={busy}
+              />
+            </label>
+            <label>
+              Kod TOTP
+              <input
+                name="totp"
+                type="password"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                minLength={6}
+                maxLength={6}
+                required={!testMode || loginName !== "test"}
+                disabled={busy}
+              />
+            </label>
+            {testMode && (
+              <p role="status">
+                Izolowany tryb testowy. Konto test może logować się bez TOTP.
+              </p>
+            )}
+            {error && (
+              <div
+                role="alert"
+                tabIndex={-1}
+                ref={alert}
+                className="form-error"
+              >
+                {error}
+              </div>
+            )}
+            <button disabled={busy}>
+              {busy ? "Weryfikowanie…" : "Zaloguj się"}
+            </button>
+            {busy && (
+              <span role="status">Trwa weryfikacja dwóch składników.</span>
+            )}
+          </form>
+          <small>
+            Prototyp akademicki. Korzystaj wyłącznie z syntetycznych nagrań.
+            Brak automatycznej biometrii.
+          </small>
+        </div>
       </div>
     </section>
   );
 }
+const NAV_ICONS: Record<string, ReactNode> = {
+  "/import": (
+    <>
+      <path d="M4 15v4h16v-4" />
+      <path d="M12 4v11M7.5 9.5 12 5l4.5 4.5" />
+    </>
+  ),
+  "/materials": (
+    <>
+      <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
+      <path d="M3.5 9.5h17M8 5v4.5M13 5v4.5M18 5v4.5" />
+    </>
+  ),
+  "/statistics": (
+    <>
+      <path d="M4 20h16" />
+      <path d="M7 20v-7M12 20V6M17 20v-10" />
+    </>
+  ),
+  "/settings": (
+    <>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </>
+  ),
+};
+
+function crumb(path: string) {
+  if (path === "/import") return "Nowe zadanie";
+  if (path === "/statistics") return "Statystyki";
+  if (path === "/settings") return "Ustawienia";
+  if (path.startsWith("/materials/")) return "Materiały / Podgląd";
+  return "Materiały";
+}
+
 export default function App() {
   const [path, setPath] = useState(() => window.location.pathname);
   const navigate = useCallback((next: string) => {
@@ -219,7 +278,7 @@ export default function App() {
       <a className="skip-link" href="#main">
         Przejdź do treści
       </a>
-      <aside className="sidebar">
+      <aside className="rail">
         <a
           className="brand"
           href="/materials"
@@ -227,12 +286,7 @@ export default function App() {
           aria-label="ReportersWatch — początek"
         >
           <span className="brand-mark" aria-hidden="true">
-            RW
-            <span />
-          </span>
-          <span>
-            Reporters<span className="brand-light">Watch</span>
-            <small>STUDIO ANONIMIZACJI</small>
+            <i />
           </span>
         </a>
         {session && (
@@ -257,35 +311,61 @@ export default function App() {
                 <a
                   key={url}
                   data-route
+                  data-label={label}
                   href={url}
                   className={`nav-item ${active ? "active" : ""}`}
                   aria-current={active ? "page" : undefined}
                 >
-                  {label}
+                  <svg
+                    className="nav-icon"
+                    viewBox="0 0 24 24"
+                    width="20"
+                    height="20"
+                    aria-hidden="true"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="square"
+                    strokeLinejoin="miter"
+                  >
+                    {NAV_ICONS[url]}
+                  </svg>
+                  <span className="sr-only">{label}</span>
                 </a>
               );
             })}
           </nav>
         )}
-        <div className="sidebar-bottom">
-          <span className="local-dot" /> Środowisko lokalne
-          <p>Tylko dane syntetyczne</p>
-          <span className="version">BETA · v0.1</span>
+        <div
+          className="rail-status"
+          data-label="Środowisko lokalne · tylko dane syntetyczne · BETA v0.1"
+          tabIndex={0}
+        >
+          <span className="local-dot" aria-hidden="true" />
+          <span className="sr-only">
+            Środowisko lokalne. Tylko dane syntetyczne. BETA v0.1.
+          </span>
         </div>
       </aside>
       <div className="content">
         <header className="topbar">
-          <span>
-            ReportersWatch /{" "}
-            {session
-              ? `${session.user.login} · ${session.user.role}`
-              : "Dostęp"}
-          </span>
+          <div className="crumbs">
+            <span className="crumb-root">ReportersWatch</span>
+            <span aria-hidden="true">/</span>
+            <span>{session ? crumb(path) : "Dostęp"}</span>
+          </div>
           <div className="session-controls">
-            <span className="demo-badge">PROTOTYP</span>
             {session?.synthetic_clip_review && (
               <span className="demo-badge">
                 UAT · TYLKO MATERIAŁY SYNTETYCZNE
+              </span>
+            )}
+            <span className="demo-badge">PROTOTYP</span>
+            <ThemeToggle />
+            {session && (
+              <span className="who">
+                {session.user.login}
+                <span className="who-role">{session.user.role}</span>
               </span>
             )}
             {session && <button onClick={signOut}>Wyloguj</button>}
@@ -320,10 +400,6 @@ export default function App() {
             />
           )}
         </main>
-        <footer>
-          ReportersWatch{" "}
-          <span>Ochrona tożsamości wymaga kontroli redaktora.</span>
-        </footer>
       </div>
     </div>
   );

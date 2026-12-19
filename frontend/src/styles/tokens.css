@@ -1,0 +1,84 @@
+/*
+ * ReportersWatch — tokeny projektu „Papier i tusz".
+ * Redakcyjna estetyka: ciepły papier, czarny tusz, jeden akcent w kolorze
+ * zakreślacza (limonka) oraz mono-etykiety jak na marginesie korekty.
+ */
+:root {
+  color-scheme: light;
+  --font-ui:
+    "Schibsted Grotesk Variable", "Schibsted Grotesk", system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo,
+    Consolas, monospace;
+
+  /* powierzchnie */
+  --paper: #f2f0e8;
+  --surface: #faf9f4;
+  --surface-2: #eae7dd;
+  --surface-3: #dedacd;
+  --stage: #0c0c0b;
+  /* tekst */
+  --ink: #121211;
+  --ink-2: #484740;
+  --ink-3: #6a685f;
+  --on-signal: #121211;
+  /* linie */
+  --rule: #dad6c9;
+  --rule-strong: #b9b4a3;
+  /* akcent */
+  --signal: #c6f135;
+  --signal-hover: #b5e11c;
+  --signal-text: #476000;
+  --signal-wash: #e7f4b4;
+  /* kolory semantyczne */
+  --ok: #1f7a52;
+  --ok-wash: #dcefe3;
+  --warn: #9a5b00;
+  --warn-wash: #f7e7c4;
+  --danger: #b3321f;
+  --danger-wash: #f6dcd6;
+  --lane-face: #c6f135;
+  --lane-text: #2aa3a0;
+  --lane-voice: #e59a2b;
+  --lane-risk: #d9472f;
+  --lane-ink: #121211;
+
+  --shadow-pop:
+    0 18px 50px -12px rgb(18 18 17 / 28%), 0 2px 6px rgb(18 18 17 / 8%);
+  --backdrop: rgb(18 18 17 / 52%);
+
+  --r-1: 2px;
+  --r-2: 4px;
+  --r-3: 6px;
+  --rail: 56px;
+  --bar: 46px;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+  --t-fast: 0.14s;
+  --t-med: 0.28s;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0d0d0c;
+  --surface: #151514;
+  --surface-2: #1d1d1b;
+  --surface-3: #292926;
+  --stage: #050505;
+  --ink: #ebe9e0;
+  --ink-2: #a8a699;
+  --ink-3: #85837a;
+  --rule: #272725;
+  --rule-strong: #3b3b37;
+  --signal-text: #d2f55a;
+  --signal-wash: #232b0c;
+  --ok: #4cc48e;
+  --ok-wash: #11261c;
+  --warn: #e8b04a;
+  --warn-wash: #2b2210;
+  --danger: #ff7d6c;
+  --danger-wash: #2c1612;
+  --shadow-pop:
+    0 18px 50px -10px rgb(0 0 0 / 70%), 0 0 0 1px rgb(255 255 255 / 5%);
+  --backdrop: rgb(0 0 0 / 68%);
+}

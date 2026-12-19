@@ -347,7 +347,7 @@ test("real queued worker review protected Range player and local-only correction
       path: `${process.env.RW_E2E_ARTIFACT_DIR}/rw05-timeline-compose.png`,
     });
   }
-  await page.getByRole("button", { name: "Dodaj lokalną maskę" }).click();
+  await page.locator(".editor-workspace").press("n");
   await page.getByText("Zaawansowane współrzędne", { exact: true }).click();
   await page.getByLabel("X (px)", { exact: true }).fill("25");
   await page.getByRole("button", { name: /Przesuń lokalną maskę 1/ }).focus();
@@ -390,9 +390,14 @@ async function recoverThroughUi(
   account: Account,
   original: Buffer,
 ) {
-  await page
-    .getByRole("button", { name: "Odzyskaj oryginał", exact: true })
-    .click();
+  const recover = page.getByRole("button", {
+    name: "Odzyskaj oryginał",
+    exact: true,
+  });
+  // W edytorze odzyskiwanie oryginału jest w menu „Więcej opcji materiału".
+  if (!(await recover.isVisible()))
+    await page.getByRole("button", { name: "Więcej opcji materiału" }).click();
+  await recover.click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page
     .getByLabel("Uzasadnienie odzyskania")
@@ -534,7 +539,7 @@ test("real beta correction version approval export invalidation and all-role rec
     .getByRole("button", { name: /Skoryguj zdarzenie/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Dodaj lokalną maskę" }).click();
+  await page.locator(".editor-workspace").press("n");
   await page.getByText("Zaawansowane współrzędne", { exact: true }).click();
   await page.getByLabel("X (px)", { exact: true }).fill("40");
   const correctionsResponse = page.waitForResponse(

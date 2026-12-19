@@ -1,0 +1,377 @@
+/* ---------- powłoka: szyna + pasek górny ---------- */
+.app {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100vh;
+  padding: 10px 0 14px;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+}
+.rail nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 14px;
+}
+.brand {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-2);
+  text-decoration: none;
+}
+.brand-mark {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--r-1);
+  transition: transform var(--t-med) var(--ease);
+}
+.brand-mark i {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 10px;
+  height: 6px;
+  background: var(--signal);
+  outline: 1px solid var(--ink);
+  transition: left var(--t-med) var(--ease);
+}
+.brand:hover .brand-mark i {
+  left: 10px;
+}
+.nav-item,
+.rail-status {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-2);
+  color: var(--ink-3);
+  text-decoration: none;
+  transition:
+    color var(--t-fast) var(--ease),
+    background-color var(--t-fast) var(--ease);
+}
+.nav-item:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.nav-item.active {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  background: var(--signal);
+  outline: 1px solid var(--ink);
+  animation: sweep var(--t-med) var(--ease) both;
+  transform-origin: top;
+}
+:root[data-theme="dark"] .nav-item.active::before {
+  outline: 0;
+}
+.nav-icon {
+  display: block;
+}
+.rail-status {
+  margin-top: auto;
+  cursor: help;
+}
+.local-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 1px var(--ink-3);
+  animation: blink 3.2s ease-in-out infinite;
+}
+/* podpowiedzi */
+.nav-item[data-label]::after,
+.rail-status[data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  z-index: 60;
+  padding: 6px 9px;
+  border-radius: var(--r-2);
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 12px/1.2 var(--font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-4px, -50%);
+  transition:
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+.rail-status[data-label]::after {
+  white-space: normal;
+  width: 190px;
+  line-height: 1.35;
+  top: auto;
+  bottom: 0;
+  transform: translate(-4px, 0);
+}
+.nav-item:hover::after,
+.nav-item:focus-visible::after,
+.rail-status:hover::after,
+.rail-status:focus-visible::after {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+.rail-status:hover::after,
+.rail-status:focus-visible::after {
+  transform: none;
+}
+
+.content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--bar);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font: 500 11px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.crumbs > span:not(.crumb-root) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crumb-root,
+.crumbs [aria-hidden] {
+  color: var(--ink-3);
+}
+.session-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.session-controls button {
+  min-height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.who {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.who-role {
+  font: 500 10px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+}
+.theme-toggle {
+  position: relative;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  overflow: hidden;
+}
+.theme-toggle svg {
+  position: absolute;
+  transition:
+    transform var(--t-med) var(--ease),
+    opacity var(--t-med) var(--ease);
+}
+.theme-toggle[data-theme-state="dark"] .icon-sun {
+  transform: none;
+  opacity: 1;
+}
+.theme-toggle[data-theme-state="dark"] .icon-moon {
+  transform: translateY(150%) rotate(40deg);
+  opacity: 0;
+}
+.theme-toggle[data-theme-state="light"] .icon-sun {
+  transform: translateY(-150%) rotate(-40deg);
+  opacity: 0;
+}
+.theme-toggle[data-theme-state="light"] .icon-moon {
+  transform: none;
+  opacity: 1;
+}
+main {
+  min-width: 0;
+  padding: 32px clamp(20px, 3.4vw, 48px) 64px;
+  animation: fade var(--t-med) var(--ease) both;
+}
+main > .workspace,
+main > .form-error {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+/* studio: pełny ekran roboczy */
+main:has(.studio) {
+  padding: 0;
+  max-width: none;
+}
+main > .workspace:has(.studio) {
+  max-width: none;
+  height: 100%;
+  margin: 0;
+}
+.app:has(.studio) {
+  height: 100vh;
+  overflow: hidden;
+}
+.app:has(.studio) .content {
+  min-height: 0;
+  height: 100vh;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.app:has(.studio) main {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---------- logowanie ---------- */
+.app:has(> .content > main > .login) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app:has(> .content > main > .login) .rail {
+  display: none;
+}
+.app:has(> .content > main > .login) .topbar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  background: transparent;
+  border: 0;
+  backdrop-filter: none;
+  z-index: 40;
+}
+.app:has(> .content > main > .login) .crumbs {
+  display: none;
+}
+.app:has(> .content > main > .login) .content {
+  grid-template-rows: minmax(0, 1fr);
+}
+.app:has(> .content > main > .login) main {
+  padding: 0;
+}
+.app:has(> .content > main > .login) main > .login {
+  max-width: none;
+}
+.app:has(> .content > main > .login) .session-controls {
+  margin-left: auto;
+}
+
+/* ---------- mobile: szyna staje się dolnym paskiem ---------- */
+@media (max-width: 760px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rail {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 50;
+    flex-direction: row;
+    justify-content: center;
+    height: 56px;
+    padding: 0 8px;
+    border-right: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .rail nav {
+    flex-direction: row;
+    gap: 2px;
+    margin: 0;
+  }
+  .brand,
+  .rail-status {
+    display: none;
+  }
+  .nav-item {
+    width: 56px;
+    height: 48px;
+  }
+  .nav-item.active::before {
+    left: 14px;
+    right: 14px;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 3px;
+  }
+  .nav-item::after {
+    display: none;
+  }
+  .topbar {
+    height: auto;
+    min-height: var(--bar);
+    padding: 8px 14px;
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .crumbs {
+    display: none;
+  }
+  .session-controls {
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  .who-role {
+    display: none;
+  }
+  .session-controls button:last-child {
+    margin-left: auto;
+  }
+  main {
+    padding: 22px 16px 88px;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  .app:has(.studio) main {
+    padding: 0 0 56px;
+  }
+  .app:has(.editor-workspace[data-expanded="true"]) .rail {
+    display: none;
+  }
+}

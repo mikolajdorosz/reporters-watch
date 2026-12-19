@@ -168,9 +168,7 @@ it("seeks from timeline and edits masks only locally via numeric fields and keyb
     screen.getByRole("button", { name: /Przejdź do Twarz/ }),
   );
   expect(player.currentTime).toBe(0.5);
-  await userEvent.click(
-    screen.getByRole("button", { name: "Dodaj lokalną maskę" }),
-  );
+  fireEvent.keyDown(document.querySelector(".editor-workspace")!, { key: "n" });
   const x = screen.getByLabelText("X (px)");
   fireEvent.change(x, { target: { value: "40" } });
   const move = screen.getByRole("button", { name: /Przesuń lokalną maskę 1/ });
@@ -200,9 +198,7 @@ it("blocks local overlay outside its time interval", async () => {
   const player = await screen.findByLabelText(
     "Chroniony podgląd wersji roboczej",
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Dodaj lokalną maskę" }),
-  );
+  fireEvent.keyDown(document.querySelector(".editor-workspace")!, { key: "n" });
   fireEvent.change(screen.getByLabelText("Początek (s)"), {
     target: { value: "1" },
   });
@@ -310,7 +306,7 @@ it("reports media playback errors without an original fallback", async () => {
     "Brak podglądu oryginału",
   );
   expect(
-    screen.getByRole("button", { name: "Dodaj lokalną maskę" }),
+    screen.getByRole("button", { name: "Rysuj" }),
   ).toBeDisabled();
 });
 it("handles protected review session expiration", async () => {

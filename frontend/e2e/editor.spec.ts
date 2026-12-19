@@ -23,7 +23,9 @@ test("the Compose workspace reviews audio-only on the shared timeline", async ({
   await expect(
     page.getByRole("button", { name: "Dodaj lokalną maskę" }),
   ).toHaveCount(0);
-  await page.getByRole("slider", { name: "Pozycja na osi czasu" }).press("End");
+  await page
+    .getByRole("slider", { name: "Przewijanie odtwarzacza" })
+    .press("End");
   await expect
     .poll(() =>
       audio.evaluate((element) => (element as HTMLAudioElement).currentTime),

@@ -1,4 +1,11 @@
-import { memo, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import type { Review } from "./api";
 import { limit } from "./editorGeometry";
 import type { Interval } from "./editorSession";
@@ -193,7 +200,11 @@ export function ReviewTimeline({
   rangeMode,
   onToggleRange,
   onRange,
+  zoom: controlledZoom,
+  onZoom,
 }: {
+  zoom?: number;
+  onZoom?: (zoom: number) => void;
   segments: Segment[];
   duration: number;
   time: number;
@@ -210,7 +221,21 @@ export function ReviewTimeline({
   onRange?: (range: Interval) => void;
 }) {
   const [page, setPage] = useState(0);
-  const [zoom, setZoom] = useState(1);
+  const [localZoom, setLocalZoom] = useState(1);
+  const zoom = controlledZoom ?? localZoom;
+  const setZoom = onZoom ?? setLocalZoom;
+  const playhead = useRef(0);
+  useEffect(() => {
+    playhead.current = duration ? time / duration : 0;
+  }, [time, duration]);
+  const previousZoom = useRef(zoom);
+  useEffect(() => {
+    if (zoom > previousZoom.current && grid.current)
+      grid.current.scrollLeft =
+        playhead.current * grid.current.scrollWidth -
+        grid.current.clientWidth / 2;
+    previousZoom.current = zoom;
+  }, [zoom]);
   const grid = useRef<HTMLDivElement>(null);
   const anchor = useRef<number | null>(null);
   const [stretch, setStretch] = useState<Interval | null>(null);
@@ -239,9 +264,6 @@ export function ReviewTimeline({
     <section className="review-timeline" aria-labelledby="timeline-heading">
       <div className="review-timeline-heading">
         <h3 id="timeline-heading">Oś czasu wykryć i transformacji</h3>
-        <span className="review-time">
-          {seconds(time)} / {seconds(duration)}
-        </span>
         <div className="editor-zoom">
           {!audioOnly && onToggleRange && (
             <button
@@ -270,15 +292,7 @@ export function ReviewTimeline({
             type="button"
             aria-label="Przybliż oś czasu"
             disabled={zoom === 8}
-            onClick={() => {
-              setZoom(zoom * 2);
-              requestAnimationFrame(() => {
-                if (grid.current)
-                  grid.current.scrollLeft =
-                    (time / duration) * grid.current.scrollWidth -
-                    grid.current.clientWidth / 2;
-              });
-            }}
+            onClick={() => setZoom(zoom * 2)}
           >
             +
           </button>
@@ -300,7 +314,7 @@ export function ReviewTimeline({
           }
         >
           <div className="review-track editor-ruler">
-            <span>Czas</span>
+            <span className="review-track-label">Czas</span>
             <div
               className="editor-clock"
               data-range-mode={!!rangeMode}
@@ -370,25 +384,6 @@ export function ReviewTimeline({
                   {(((duration / 1000) * index) / (4 * zoom)).toFixed(1)} s
                 </span>
               ))}
-            </div>
-          </div>
-          <div className="review-track">
-            <span className="review-track-label">
-              {audioOnly ? "Dźwięk" : "Wideo"}
-            </span>
-            <div className="review-track-bars editor-source-track">
-              <input
-                className="review-scrubber"
-                type="range"
-                min={0}
-                max={duration}
-                step={1}
-                aria-label="Pozycja na osi czasu"
-                aria-valuetext={seconds(time)}
-                disabled={disabled}
-                value={Math.min(duration, Math.round(time))}
-                onChange={(event) => onSeek(event.currentTarget.valueAsNumber)}
-              />
             </div>
           </div>
           <TimelinePlot

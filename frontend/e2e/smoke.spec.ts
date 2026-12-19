@@ -375,7 +375,7 @@ test("queued processing review timeline and unsaved local mask corrections", asy
       player.evaluate((element) => (element as HTMLVideoElement).currentTime),
     )
     .toBeCloseTo(0.5, 1);
-  await page.getByRole("button", { name: "Dodaj lokalną maskę" }).click();
+  await page.locator(".editor-workspace").press("n");
   await page.getByText("Zaawansowane współrzędne", { exact: true }).click();
   await page.getByLabel("X (px)", { exact: true }).fill("25");
   await page.getByRole("button", { name: /Przesuń lokalną maskę 1/ }).focus();

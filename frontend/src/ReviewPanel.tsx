@@ -9,6 +9,7 @@ import * as api from "./api";
 import { boxAt, limit } from "./editorGeometry";
 import MaskSurface, { type SurfaceMask } from "./MaskSurface";
 import { EditorDialog, SaveSessionDialog } from "./EditorDialogs";
+import { NumberField } from "./NumberField";
 import {
   applyPlan,
   contains,
@@ -28,6 +29,36 @@ import {
 import { materialName, statusLabels } from "./materials";
 import { ReviewDiagnostics, ReviewTimeline } from "./ReviewTimeline";
 import {
+  IconCheck,
+  IconDiscard,
+  IconDraw,
+  IconExpand,
+  IconExport,
+  IconFullscreen,
+  IconKeyboard,
+  IconLayout,
+  IconMore,
+  IconPause,
+  IconPlay,
+  IconRedo,
+  IconSave,
+  IconSelect,
+  IconTrash,
+  IconUndo,
+  IconVolume,
+} from "./EditorIcons";
+import {
+  FRAME_MS,
+  JUMP_MS,
+  SECOND_MS,
+  SHIFT_MASK_MS,
+  resolveShortcut,
+  shortcutGroups,
+  type ShortcutAction,
+} from "./editorShortcuts";
+import { Popover, Resizer } from "./editorLayout";
+import { presets, useEditorLayout } from "./editorLayoutState";
+import {
   activeEvents,
   isProtected,
   kinds,
@@ -36,13 +67,14 @@ import {
   type ReviewEvent,
   type Segment,
 } from "./timelineProjection";
-import "./editor.css";
 
 type Props = {
   job: api.Job;
   onUnauthorized: () => void;
   session?: api.AuthSession;
   onJobUpdated?: (job: api.Job) => void;
+  extras?: React.ReactNode;
+  lead?: React.ReactNode;
 };
 type Mask = EditorMask;
 type AccessRequest = Interval & {
@@ -95,6 +127,7 @@ export default function ReviewPanel(props: Props) {
   if (error)
     return (
       <section className="review-panel">
+        {props.lead && <div className="editor-top">{props.lead}</div>}
         <p className="form-error" role="alert">
           {error}
         </p>
@@ -113,7 +146,12 @@ export default function ReviewPanel(props: Props) {
     report.version !== job.version ||
     report.preview_url !== `/jobs/${encodeURIComponent(job.id)}/preview`
   )
-    return <section role="status">Wczytywanie chronionego podglądu…</section>;
+    return (
+      <>
+        {props.lead && <div className="editor-top">{props.lead}</div>}
+        <section role="status">Wczytywanie chronionego podglądu…</section>
+      </>
+    );
   return (
     <Editor key={`${job.id}:${report.version}`} {...props} report={report} />
   );
@@ -124,6 +162,8 @@ function Editor({
   session,
   onUnauthorized,
   onJobUpdated,
+  extras,
+  lead,
   report,
 }: Props & { report: api.Review }) {
   const [initial] = useState<EditorDraft>({
@@ -157,6 +197,13 @@ function Editor({
   const [rangeMode, setRangeMode] = useState(false);
   const [range, setRange] = useState<Interval | null>(null);
   const [volume, setVolume] = useState(1);
+  const [zoom, setZoom] = useState(1);
+  const [help, setHelp] = useState(false);
+  const { layout, patch, set: setLayout } = useEditorLayout();
+  const lastVolume = useRef(1);
+  const workspace = useRef<HTMLElement>(null);
+  const inspector = useRef<HTMLElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const monitor = useRef<HTMLDivElement>(null);
@@ -879,36 +926,197 @@ function Editor({
       setBusy(false);
     }
   }
+  function player() {
+    return video.current ?? audio.current;
+  }
+  function stepTime(delta: number) {
+    const low = clip?.grant.start ?? 0;
+    const high = clip ? clip.grant.end - 1 : duration;
+    seek(clampTime(time + delta, low, high));
+  }
+  function setLevel(next: number) {
+    const level = Math.round(limit(next, 0, 1) * 100) / 100;
+    setVolume(level);
+    const element = player();
+    if (element) element.volume = level;
+  }
+  function toggleMute() {
+    if (clip) return;
+    if (volume > 0) {
+      lastVolume.current = volume;
+      setLevel(0);
+    } else setLevel(lastVolume.current || 1);
+  }
+  function toggleFullscreen() {
+    if (!bounds) return;
+    const operation = document.fullscreenElement
+      ? document.exitFullscreen()
+      : monitor.current?.requestFullscreen?.();
+    void operation?.catch(() => setError("Pełny ekran jest niedostępny."));
+  }
+  function shiftMask(delta: number) {
+    if (!selected || busy || protectedSegment(selected)) return;
+    const mask = maskFor(selected);
+    if (!mask || mask.operation === "remove" || mask.protectedId) return;
+    const moved = Math.max(
+      -mask.start_ms,
+      Math.min(duration - mask.end_ms, delta),
+    );
+    if (!moved) return;
+    update({
+      ...mask,
+      start_ms: mask.start_ms + moved,
+      end_ms: mask.end_ms + moved,
+      ...(mask.keyframes
+        ? {
+            keyframes: mask.keyframes.map((key) => ({
+              ...key,
+              at_ms: key.at_ms + moved,
+            })),
+          }
+        : {}),
+    });
+  }
+  function stepMask(direction: 1 | -1) {
+    const masksInOrder = allSegments
+      .filter(
+        (segment) => spatial(segment.events[0]) && !protectedSegment(segment),
+      )
+      .sort((a, b) => a.start - b.start || a.end - b.end);
+    if (!masksInOrder.length) return;
+    const at = masksInOrder.findIndex((segment) => segment.id === selectedId);
+    const next =
+      masksInOrder[
+        at === -1
+          ? direction === 1
+            ? 0
+            : masksInOrder.length - 1
+          : (at + direction + masksInOrder.length) % masksInOrder.length
+      ];
+    selectSegment(next);
+  }
+  function nudge(axis: "x" | "y", direction: 1 | -1, large: boolean) {
+    if (!selectedBox || !editable || busy || existing?.operation === "remove")
+      return;
+    selectedGeometry(axis, selectedBox[axis] + direction * (large ? 10 : 1));
+  }
+  function run(action: ShortcutAction, large: boolean) {
+    switch (action) {
+      case "play":
+        return togglePlayback();
+      case "pause":
+        return player()?.pause();
+      case "seekBack":
+        return stepTime(-(large ? SECOND_MS : FRAME_MS));
+      case "seekForward":
+        return stepTime(large ? SECOND_MS : FRAME_MS);
+      case "jumpBack":
+        return stepTime(-JUMP_MS);
+      case "jumpForward":
+        return stepTime(JUMP_MS);
+      case "toStart":
+        return stepTime(-duration);
+      case "toEnd":
+        return stepTime(duration);
+      case "volumeUp":
+        return clip ? undefined : setLevel(volume + 0.1);
+      case "volumeDown":
+        return clip ? undefined : setLevel(volume - 0.1);
+      case "mute":
+        return toggleMute();
+      case "fullscreen":
+        return toggleFullscreen();
+      case "toolSelect":
+        return setDrawing(false);
+      case "toolDraw":
+        if (!bounds || busy || !ready) return;
+        video.current?.pause();
+        return setDrawing(true);
+      case "cancel":
+        setDrawing(false);
+        setSurfaceRevision((value) => value + 1);
+        return;
+      case "remove":
+        return remove();
+      case "undo":
+      case "redo":
+        return busy ? undefined : step(action === "redo");
+      case "save":
+        return busy ? undefined : save();
+      case "nudgeLeft":
+        return nudge("x", -1, large);
+      case "nudgeRight":
+        return nudge("x", 1, large);
+      case "nudgeUp":
+        return nudge("y", -1, large);
+      case "nudgeDown":
+        return nudge("y", 1, large);
+      case "shiftEarlier":
+        return shiftMask(-(large ? SECOND_MS : SHIFT_MASK_MS));
+      case "shiftLater":
+        return shiftMask(large ? SECOND_MS : SHIFT_MASK_MS);
+      case "prevMask":
+        return stepMask(-1);
+      case "nextMask":
+        return stepMask(1);
+      case "addMask":
+        if (bounds && !busy && !playerError && masks.length < MAX_MASKS) add();
+        return;
+      case "keyframe":
+        return keyframe();
+      case "rangeToggle":
+        if (bounds) {
+          setRangeMode(!rangeMode);
+          setRange(null);
+        }
+        return;
+      case "rangeIn": {
+        const end = range && range.end > time ? range.end : duration;
+        if (time < end) setRange({ start: time, end });
+        return;
+      }
+      case "rangeOut": {
+        const start = range && range.start < time ? range.start : 0;
+        if (time > start) setRange({ start, end: time });
+        return;
+      }
+      case "rangeClear":
+        setRange(null);
+        setRangeMode(false);
+        return;
+      case "zoomIn":
+        return setZoom((value) => Math.min(8, value * 2));
+      case "zoomOut":
+        return setZoom((value) => Math.max(1, value / 2));
+      case "zoomFit":
+        return setZoom(1);
+      case "toggleDock":
+        return patch({ dock: !layout.dock });
+      case "toggleInspector":
+        return patch({ inspector: !layout.inspector });
+      case "help":
+        return setHelp(true);
+    }
+  }
   function shortcuts(event: KeyboardEvent<HTMLElement>) {
     if (
+      event.defaultPrevented ||
       access ||
       batchDialog ||
+      help ||
       (event.target as Element).closest(
-        "input,textarea,select,[contenteditable=true]",
+        "input,textarea,select,[contenteditable=true],[role=separator]",
       )
     )
       return;
-    const command = event.ctrlKey || event.metaKey;
-    if (event.key === "Escape") {
-      setDrawing(false);
-      setSurfaceRevision((value) => value + 1);
-      return;
-    }
-    if (command && ["z", "y", "s"].includes(event.key.toLowerCase())) {
-      event.preventDefault();
-      if (busy) return;
-      if (event.key.toLowerCase() === "s") save();
-      else step(event.key.toLowerCase() === "y" || event.shiftKey);
-    } else if (event.key === "Delete") {
-      event.preventDefault();
-      remove();
-    } else if (
-      event.key === " " &&
-      !(event.target as Element).closest("button,a,summary,[role=button]")
-    ) {
-      event.preventDefault();
-      togglePlayback();
-    }
+    const action = resolveShortcut(event.nativeEvent);
+    if (!action) return;
+    const interactive = (event.target as Element).closest(
+      "button,a,summary,[role=button]",
+    );
+    if (action === "play" && interactive) return;
+    if (action !== "cancel") event.preventDefault();
+    run(action, event.shiftKey);
   }
   function selectedGeometry(name: keyof api.ReviewBox, value: number) {
     if (!selected || !bounds || !Number.isFinite(value)) return;
@@ -1021,93 +1229,730 @@ function Editor({
     onSeeked: (event: React.SyntheticEvent<HTMLMediaElement>) =>
       setTime(clipStart + Math.round(event.currentTarget.currentTime * 1000)),
   };
+  const toolbarEl = (
+    <div
+      className="editor-toolbar"
+      role="toolbar"
+      aria-label="Narzędzia edycji"
+    >
+      <div className="editor-group">
+        <button
+          className="editor-tool editor-iconbtn"
+          title="Zaznacz maskę · V"
+          aria-label="Zaznacz"
+          aria-pressed={!drawing}
+          onClick={() => setDrawing(false)}
+        >
+          <IconSelect />
+          <span className="lbl">Zaznacz</span>
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          title="Przeciągnij po obrazie, aby narysować maskę · B"
+          aria-label="Rysuj"
+          disabled={!bounds || busy || !ready}
+          aria-pressed={drawing}
+          onClick={() => {
+            video.current?.pause();
+            setDrawing(!drawing);
+          }}
+        >
+          <IconDraw />
+          <span className="lbl">Rysuj</span>
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          title="Usuń lub zweryfikuj · Delete"
+          aria-label="Usuń"
+          disabled={
+            !selected || busy || (!editable && !protectedSegment(selected))
+          }
+          onClick={remove}
+        >
+          <IconTrash />
+          <span className="lbl">Usuń</span>
+        </button>
+      </div>
+      <div className="editor-group">
+        <button
+          className="editor-tool editor-iconbtn"
+          title="Cofnij · Ctrl+Z"
+          aria-label="Cofnij"
+          disabled={!history.past.length || busy}
+          onClick={() => step(false)}
+        >
+          <IconUndo />
+          <span className="lbl">Cofnij</span>
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          title="Ponów · Ctrl+Shift+Z"
+          aria-label="Ponów"
+          disabled={!history.future.length || busy}
+          onClick={() => step(true)}
+        >
+          <IconRedo />
+          <span className="lbl">Ponów</span>
+        </button>
+        <button
+          type="button"
+          className="editor-tool editor-iconbtn"
+          title="Odrzuć wszystkie niezapisane zmiany"
+          aria-label="Odrzuć zmiany"
+          disabled={!dirty || busy}
+          onClick={() => {
+            setHistory({ past: [], present: initial, future: [] });
+            setAck(false);
+            setError("");
+            setSelectedId(null);
+            setGrants([]);
+            setRange(null);
+            if (clip) closeClip(time);
+          }}
+        >
+          <IconDiscard />
+          <span className="lbl">Odrzuć</span>
+        </button>
+      </div>
+      {session && (
+        <div className="editor-decision" id="approval-heading">
+          <h3 className="editor-visually-hidden">
+            Akceptacja i eksport wersji {job.version}
+          </h3>
+          <button
+            type="button"
+            className="editor-act"
+            data-dirty={dirty}
+            aria-label="Zapisz wszystkie korekty"
+            disabled={busy || !dirty}
+            onClick={save}
+            title={
+              busy
+                ? "Trwa operacja na wersji"
+                : dirty
+                  ? "Zapisz wszystkie korekty · Ctrl+S"
+                  : "Brak korekt do zapisania"
+            }
+          >
+            <IconSave />
+            <span className="lbl">Zapisz</span>
+          </button>
+          <label
+            className="editor-ack"
+            title="Potwierdź przejrzenie bieżącej wersji przed zatwierdzeniem"
+          >
+            <input
+              type="checkbox"
+              checked={ack}
+              disabled={busy || dirty || !reviewable}
+              onChange={(event) => setAck(event.target.checked)}
+            />
+            <span aria-hidden="true">Przejrzałem</span>
+            <span className="editor-visually-hidden">
+              Przejrzałem bieżącą wersję {job.version} i akceptuję ją do
+              eksportu.
+            </span>
+          </label>
+          <button
+            type="button"
+            className="editor-act primary"
+            aria-label={`Zatwierdź wersję ${job.version}`}
+            disabled={busy || dirty || !ack || !reviewable}
+            title={
+              dirty
+                ? "Zapisz korekty przed zatwierdzeniem"
+                : !reviewable
+                  ? "Do akceptacji potrzebny jest działający podgląd wersji w przeglądzie"
+                  : !ack
+                    ? "Potwierdź przejrzenie bieżącej wersji"
+                    : undefined
+            }
+            onClick={() => void mutate("approve")}
+          >
+            <IconCheck />
+            <span className="lbl">Zatwierdź</span>
+          </button>
+          <button
+            type="button"
+            className="editor-act"
+            aria-label={`Eksportuj wersję ${job.version}`}
+            disabled={
+              busy ||
+              dirty ||
+              !job.export_available ||
+              job.approved_version !== job.version
+            }
+            onClick={() => void mutate("export")}
+            title={
+              dirty
+                ? "Zapisz i zatwierdź korekty przed eksportem"
+                : !job.export_available
+                  ? "Zatwierdź bieżącą wersję przed eksportem"
+                  : undefined
+            }
+          >
+            <IconExport />
+            <span className="lbl">Eksportuj</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+  const monitorEl = (
+    <div className="editor-monitor" ref={monitor}>
+      <div className="editor-screen" data-audio={!bounds}>
+        {bounds ? (
+          <>
+            <video
+              {...playerProps}
+              ref={video}
+              preload="metadata"
+              aria-label={
+                clip
+                  ? "Chroniony fragment oryginału"
+                  : "Chroniony podgląd wersji roboczej"
+              }
+            />
+            <div className="review-mask-overlay editor-canvas">
+              <MaskSurface
+                key={surfaceRevision}
+                bounds={bounds}
+                masks={shapes}
+                selected={selectedId}
+                drawing={drawing}
+                disabled={!ready || busy || playerError}
+                onSelect={setSelectedId}
+                onEditStart={() => video.current?.pause()}
+                onChange={geometry}
+                onLockedChange={(id) => {
+                  const target = allSegments.find((item) => item.id === id);
+                  if (target) startVerification(target);
+                }}
+                onCancel={() => setDrawing(false)}
+              />
+            </div>
+          </>
+        ) : (
+          <audio
+            {...playerProps}
+            ref={audio}
+            controls
+            aria-label="Chroniony podgląd wersji roboczej audio"
+          />
+        )}
+      </div>
+      <div className="editor-transport">
+        <button
+          className="editor-tool editor-iconbtn"
+          aria-label={playing ? "Pauza" : "Odtwórz"}
+          disabled={!ready}
+          onClick={togglePlayback}
+          title={
+            playerError
+              ? "Podgląd jest niedostępny"
+              : ready
+                ? "Odtwarzanie · Spacja"
+                : "Wczytywanie podglądu"
+          }
+        >
+          {playing ? <IconPause /> : <IconPlay />}
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          aria-label="Cofnij o 5 sekund"
+          title="Cofnij o 5 s · J"
+          disabled={!ready || !!clip}
+          onClick={() => stepTime(-JUMP_MS)}
+        >
+          <span className="skip">−5 s</span>
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          aria-label="Przewiń o 5 sekund"
+          title="Przewiń o 5 s · L"
+          disabled={!ready || !!clip}
+          onClick={() => stepTime(JUMP_MS)}
+        >
+          <span className="skip">+5 s</span>
+        </button>
+        <output>
+          {seconds(time)} / {seconds(duration)}
+        </output>
+        <input
+          type="range"
+          min={clip?.grant.start ?? 0}
+          max={clip ? clip.grant.end - 1 : duration}
+          step={1}
+          value={limit(
+            time,
+            clip?.grant.start ?? 0,
+            clip ? clip.grant.end - 1 : duration,
+          )}
+          aria-label="Przewijanie odtwarzacza"
+          aria-valuetext={seconds(time)}
+          disabled={!ready}
+          onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+        />
+        <div className="editor-volume-group">
+          <button
+            type="button"
+            className="editor-tool editor-iconbtn"
+            aria-label={volume > 0 ? "Wycisz" : "Włącz dźwięk"}
+            title={`${volume > 0 ? "Wycisz" : "Włącz dźwięk"} · M`}
+            disabled={!!clip}
+            onClick={toggleMute}
+          >
+            <IconVolume level={volume} />
+          </button>
+          <input
+            className="editor-volume"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            aria-label="Głośność"
+            title="Głośność · ↑ ↓"
+            disabled={!!clip}
+            onChange={(event) => setLevel(event.currentTarget.valueAsNumber)}
+          />
+        </div>
+        {bounds && (
+          <button
+            className="editor-tool editor-iconbtn"
+            type="button"
+            aria-label="Pełny ekran"
+            title="Pełny ekran · F"
+            onClick={toggleFullscreen}
+          >
+            <IconFullscreen />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  const diagnosticsEl = (
+    <ReviewDiagnostics
+      report={report}
+      selected={selected ?? null}
+      onSeek={seek}
+      onCorrect={(event) => {
+        const segment = eventToSegment.get(event.id) ?? {
+          id: event.id,
+          start: event.start_ms,
+          end: event.end_ms,
+          events: [event],
+          lane: "FACE",
+          label: kinds[event.kind],
+        };
+        const mask = sourceMask(
+          { ...segment, start: event.start_ms, end: event.end_ms },
+          event,
+        );
+        if (mask) {
+          seek(event.start_ms);
+          update(mask);
+        }
+      }}
+      canCorrect={(event) =>
+        !busy &&
+        !isProtected(event) &&
+        spatial(event) &&
+        !masks.some((mask) => mask.event_id === event.id)
+      }
+      disabled={busy}
+    />
+  );
+  const inspectorEl = (
+    <aside
+      className="editor-properties"
+      id="local-heading"
+      aria-label="Maski i właściwości"
+      ref={inspector}
+    >
+      <div className="editor-properties-heading">
+        <h3>Maski</h3>
+      </div>
+      {!bounds && <p>Korekty masek obrazu nie dotyczą pliku audio.</p>}
+      {bounds && !list.some((segment) => spatial(segment.events[0])) && (
+        <p className="editor-hint">
+          Brak masek w bieżącej chwili. Przewiń materiał, wybierz segment na osi
+          czasu albo narysuj maskę narzędziem „Rysuj" (B).
+        </p>
+      )}
+      <div className="editor-mask-list">
+        {list
+          .filter((segment) => spatial(segment.events[0]))
+          .map((segment) => (
+            <button
+              key={segment.id}
+              className="editor-mask-item"
+              aria-pressed={segment.id === selectedId}
+              onClick={() => {
+                setSelectedId(segment.id);
+                if (time < segment.start || time >= segment.end)
+                  seek(segment.start);
+              }}
+            >
+              {segment.label}{" "}
+              <small>
+                {seconds(segment.start)} – {seconds(segment.end)}
+              </small>
+            </button>
+          ))}
+      </div>
+      {selectedBox && editable && existing?.operation !== "remove" && (
+        <fieldset className="editor-fields" disabled={busy}>
+          <legend>Wybrana maska</legend>
+          <details className="editor-advanced">
+            <summary>Zaawansowane współrzędne</summary>
+            <div>
+              {(
+                [
+                  ["x", "X (px)"],
+                  ["y", "Y (px)"],
+                  ["width", "Szerokość (px)"],
+                  ["height", "Wysokość (px)"],
+                ] as const
+              ).map(([field, label]) => (
+                <NumberField
+                  key={field}
+                  label={label}
+                  step={1}
+                  value={selectedBox[field]}
+                  onCommit={(value) => selectedGeometry(field, value)}
+                />
+              ))}
+            </div>
+          </details>
+          {selected &&
+            (["start", "end"] as const).map((edge) => (
+              <NumberField
+                key={edge}
+                label={edge === "start" ? "Początek (s)" : "Koniec (s)"}
+                step={0.01}
+                min={0}
+                value={Number((selected[edge] / 1000).toFixed(3))}
+                onCommit={(value) =>
+                  trim(selected, edge, Math.round(value * 1000))
+                }
+              />
+            ))}
+          <button
+            className="editor-tool"
+            onClick={keyframe}
+            title="Dodaj pozycję i rozmiar w bieżącym czasie"
+            disabled={
+              !selected || time < selected.start || time >= selected.end
+            }
+          >
+            Dodaj klatkę kluczową
+          </button>
+          <button
+            className="editor-tool"
+            aria-label={`Przesuń lokalną maskę ${existing ? masks.indexOf(existing) + 1 : 1} klawiszami strzałek`}
+            onKeyDown={(event) => {
+              const delta = (
+                {
+                  ArrowLeft: ["x", -1],
+                  ArrowRight: ["x", 1],
+                  ArrowUp: ["y", -1],
+                  ArrowDown: ["y", 1],
+                } as const
+              )[event.key as "ArrowLeft"];
+              if (!delta) return;
+              event.preventDefault();
+              selectedGeometry(
+                delta[0],
+                selectedBox[delta[0]] + delta[1] * (event.shiftKey ? 10 : 1),
+              );
+            }}
+          >
+            Przesuń strzałkami
+          </button>
+          {existing?.keyframes?.map((key) => (
+            <div key={key.at_ms} className="editor-keyframe">
+              <button
+                type="button"
+                className="editor-tool"
+                onClick={() => seek(key.at_ms)}
+              >
+                {seconds(key.at_ms)}
+              </button>
+              <button
+                type="button"
+                className="editor-tool"
+                aria-label={`Usuń klatkę kluczową ${seconds(key.at_ms)}`}
+                onClick={() =>
+                  update({
+                    ...existing,
+                    bbox: selectedBox,
+                    keyframes: existing.keyframes?.filter(
+                      (item) => item !== key,
+                    ),
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          {!!existing?.keyframes?.length && (
+            <p>Sprawdź pokrycie obiektu między klatkami kluczowymi.</p>
+          )}
+        </fieldset>
+      )}
+      {protectedRanges.length > 0 && (
+        <div className="editor-protected">
+          <h4>Chronione przedziały</h4>
+          {(protectedRanges.length <= 8
+            ? protectedRanges
+            : protectedRanges.filter((segment) => segment.id === selectedId)
+          ).map((segment) => (
+            <button
+              type="button"
+              className="editor-tool"
+              key={segment.id}
+              disabled={!session || accessBusy}
+              onClick={() => {
+                setSelectedId(segment.id);
+                startVerification(segment);
+              }}
+            >
+              Zweryfikuj chroniony przedział {seconds(segment.start)} –{" "}
+              {seconds(segment.end)} ({seconds(segment.end - segment.start)})
+            </button>
+          ))}
+          {protectedRanges.length > 8 && !protectedSegment(selected) && (
+            <p>Wybierz przedział na osi czasu.</p>
+          )}
+        </div>
+      )}
+      {protectedPlans.map((plan) => {
+        const grant = grants.find((item) => item.id === plan.id);
+        const source = protectedRanges.find(
+          (segment) => segment.id === grant?.segmentId,
+        );
+        return (
+          <div key={plan.id} className="editor-pending-protected">
+            <p>
+              {plan.operation === "remove"
+                ? "Zaplanowane usunięcie"
+                : "Zaplanowane zastąpienie"}{" "}
+              · {seconds(plan.start)} – {seconds(plan.end)}
+            </p>
+            {grant && source && !grantReady(grant, wallClock()) && (
+              <button
+                className="editor-tool"
+                type="button"
+                onClick={() => {
+                  if (
+                    clip?.grant.id === grant.id &&
+                    grant.deadline > Date.now()
+                  ) {
+                    seek(grant.start);
+                    return;
+                  }
+                  startVerification(source, false, grant);
+                }}
+              >
+                {grant.deadline <= wallClock()
+                  ? "Odnów dostęp do klipu"
+                  : "Otwórz klip do weryfikacji"}
+              </button>
+            )}
+            {grant && grantReady(grant, wallClock()) && source && (
+              <button
+                className="editor-tool"
+                type="button"
+                onClick={() => startVerification(source, false, grant)}
+              >
+                Wróć do chronionego zakresu
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {report.manual_verifications?.map((decision) => (
+        <p key={decision.start_ms}>
+          Rozstrzygnięcie ręczne · {seconds(decision.start_ms)} –{" "}
+          {seconds(decision.end_ms)} ·{" "}
+          {decision.boxes?.length || decision.timed_boxes?.length
+            ? "Maski zastępcze"
+            : "Pełna maska usunięta"}
+        </p>
+      ))}
+      {layout.diagnostics && diagnosticsEl}
+    </aside>
+  );
+  const inspectorResizer = (
+    <Resizer
+      axis="x"
+      sign={layout.side === "right" ? -1 : 1}
+      label="Szerokość panelu masek"
+      measure={() => inspector.current?.getBoundingClientRect().width ?? 0}
+      min={220}
+      max={() => (workspace.current?.clientWidth ?? 1200) - 420}
+      onResize={(inspectorWidth) => patch({ inspectorWidth })}
+      onReset={() => patch({ inspectorWidth: null })}
+    />
+  );
+  const timelineEl = (
+    <ReviewTimeline
+      zoom={zoom}
+      onZoom={setZoom}
+      segments={allSegments}
+      duration={duration}
+      time={time}
+      selected={selected ?? null}
+      disabled={busy}
+      onSelect={selectSegment}
+      onSeek={seek}
+      range={range}
+      rangeMode={rangeMode}
+      onToggleRange={() => {
+        setRangeMode(!rangeMode);
+        setRange(null);
+      }}
+      onRange={(value) => {
+        setRange(value);
+        setRangeMode(false);
+        seek(value.start);
+      }}
+      audioOnly={!bounds}
+      onTrim={trim}
+      canTrim={(segment) =>
+        !protectedSegment(segment) && spatial(segment.events[0])
+      }
+    />
+  );
   return (
     <section
       className="editor-workspace"
       data-expanded={expanded}
+      data-side={layout.side}
       aria-labelledby="review-heading"
       tabIndex={0}
+      ref={workspace}
+      style={
+        {
+          ...(layout.inspectorWidth
+            ? { "--insp-w": `${layout.inspectorWidth}px` }
+            : {}),
+          ...(layout.dockHeight
+            ? { "--dock-h": `${layout.dockHeight}px` }
+            : {}),
+        } as React.CSSProperties
+      }
       onKeyDown={shortcuts}
     >
       <header className="editor-top">
-        <div>
-          <h2 id="review-heading">Przegląd wersji roboczej</h2>
-          <strong>{materialName(job)}</strong>
+        <div className="editor-lead">
+          {lead}
+          <h2 id="review-heading" className="editor-visually-hidden">
+            Przegląd wersji roboczej
+          </h2>
+          <strong className="editor-visually-hidden">
+            {materialName(job)}
+          </strong>
           <span className="editor-tag">
             v{job.version} · {statusLabels[job.status]}
           </span>
         </div>
-        {session && (
-          <div className="editor-actions" id="approval-heading">
-            <h3 className="editor-visually-hidden">
-              Akceptacja i eksport wersji {job.version}
-            </h3>
-            <button
-              disabled={busy || !dirty}
-              onClick={save}
-              title={
-                busy
-                  ? "Trwa operacja na wersji"
-                  : dirty
-                    ? "Zapisz · Ctrl+S"
-                    : "Brak korekt do zapisania"
-              }
+        <div className="editor-header-actions">
+          <Popover
+            label="Widok i układ edytora"
+            icon={<IconLayout />}
+            text="Widok"
+          >
+            <div className="editor-menu">
+              <p className="editor-menu-title">Sekcje</p>
+              {(
+                [
+                  ["inspector", "Panel masek (P)"],
+                  ["dock", "Oś czasu (T)"],
+                  ["diagnostics", "Diagnostyka wykryć"],
+                ] as const
+              ).map(([key, label]) => (
+                <label className="editor-menu-row" key={key}>
+                  <input
+                    type="checkbox"
+                    checked={layout[key]}
+                    disabled={key === "diagnostics" && !layout.inspector}
+                    onChange={(event) =>
+                      patch({ [key]: event.currentTarget.checked })
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+              <p className="editor-menu-title">Położenie panelu masek</p>
+              <div className="editor-menu-seg">
+                {(
+                  [
+                    ["left", "Po lewej"],
+                    ["right", "Po prawej"],
+                  ] as const
+                ).map(([side, label]) => (
+                  <button
+                    key={side}
+                    type="button"
+                    aria-pressed={layout.side === side}
+                    onClick={() => patch({ side })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="editor-menu-title">Gotowe układy</p>
+              <div className="editor-menu-list">
+                {presets.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      setLayout((current) => ({
+                        ...preset.layout,
+                        side: current.side,
+                      }))
+                    }
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="editor-menu-help"
+                onClick={() => setHelp(true)}
+              >
+                <IconKeyboard /> Skróty klawiszowe <kbd>?</kbd>
+              </button>
+            </div>
+          </Popover>
+          {extras && (
+            <Popover
+              label="Więcej opcji materiału"
+              icon={<IconMore />}
+              align="right"
             >
-              Zapisz wszystkie korekty
-            </button>
-            <label>
-              <input
-                type="checkbox"
-                checked={ack}
-                disabled={busy || dirty || !reviewable}
-                onChange={(event) => setAck(event.target.checked)}
-              />{" "}
-              Przejrzałem bieżącą wersję {job.version} i akceptuję ją do
-              eksportu.
-            </label>
-            <button
-              disabled={busy || dirty || !ack || !reviewable}
-              title={
-                dirty
-                  ? "Zapisz korekty przed zatwierdzeniem"
-                  : !reviewable
-                    ? "Do akceptacji potrzebny jest działający podgląd wersji w przeglądzie"
-                    : !ack
-                      ? "Potwierdź przejrzenie bieżącej wersji"
-                      : undefined
-              }
-              onClick={() => void mutate("approve")}
-            >
-              Zatwierdź wersję {job.version}
-            </button>
-            <button
-              disabled={
-                busy ||
-                dirty ||
-                !job.export_available ||
-                job.approved_version !== job.version
-              }
-              onClick={() => void mutate("export")}
-              title={
-                dirty
-                  ? "Zapisz i zatwierdź korekty przed eksportem"
-                  : !job.export_available
-                    ? "Zatwierdź bieżącą wersję przed eksportem"
-                    : undefined
-              }
-            >
-              Eksportuj wersję {job.version}
-            </button>
-          </div>
-        )}
-        <button
-          className="editor-tool"
-          type="button"
-          aria-pressed={expanded}
-          onClick={() => setExpanded(!expanded)}
-        >
-          {expanded ? "Zwykły widok" : "Rozszerz edytor"}
-        </button>
+              <div className="editor-menu editor-extras">{extras}</div>
+            </Popover>
+          )}
+          <button
+            className="editor-tool editor-iconbtn"
+            type="button"
+            aria-pressed={expanded}
+            aria-label={expanded ? "Zwykły widok" : "Rozszerz edytor"}
+            title={expanded ? "Zwykły widok" : "Rozszerz edytor"}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <IconExpand on={expanded} />
+            <span className="lbl">
+              {expanded ? "Zwykły widok" : "Rozszerz"}
+            </span>
+          </button>
+        </div>
       </header>
       {(dirty || busy) && (
         <div className="editor-status" role="status">
@@ -1151,475 +1996,57 @@ function Editor({
             "Podgląd chroniony jest niedostępny. Brak podglądu oryginału."}
         </p>
       )}
-      <div className="editor-main">
-        <aside className="editor-tools" aria-label="Narzędzia edycji">
-          <button
-            className="editor-tool"
-            title="Zaznacz maskę · Esc"
-            aria-pressed={!drawing}
-            onClick={() => setDrawing(false)}
-          >
-            Zaznacz
-          </button>
-          <button
-            className="editor-tool"
-            title="Przeciągnij po obrazie, aby narysować maskę"
-            disabled={!bounds || busy || !ready}
-            aria-pressed={drawing}
-            onClick={() => {
-              video.current?.pause();
-              setDrawing(!drawing);
-            }}
-          >
-            Rysuj
-          </button>
-          <button
-            className="editor-tool"
-            title="Usuń lub zweryfikuj · Delete"
-            disabled={
-              !selected || busy || (!editable && !protectedSegment(selected))
-            }
-            onClick={remove}
-          >
-            Usuń
-          </button>
-          <button
-            className="editor-tool"
-            title="Cofnij · Ctrl+Z"
-            disabled={!history.past.length || busy}
-            onClick={() => step(false)}
-          >
-            Cofnij
-          </button>
-          <button
-            className="editor-tool"
-            title="Ponów · Ctrl+Y"
-            disabled={!history.future.length || busy}
-            onClick={() => step(true)}
-          >
-            Ponów
-          </button>
-          <button
-            type="button"
-            className="editor-tool"
-            disabled={!dirty || busy}
-            onClick={() => {
-              setHistory({ past: [], present: initial, future: [] });
-              setAck(false);
-              setError("");
-              setSelectedId(null);
-              setGrants([]);
-              setRange(null);
-              if (clip) closeClip(time);
-            }}
-          >
-            Odrzuć zmiany
-          </button>
-        </aside>
-        <div className="editor-monitor" ref={monitor}>
-          <div className="editor-screen" data-audio={!bounds}>
-            {bounds ? (
-              <>
-                <video
-                  {...playerProps}
-                  ref={video}
-                  preload="metadata"
-                  aria-label={
-                    clip
-                      ? "Chroniony fragment oryginału"
-                      : "Chroniony podgląd wersji roboczej"
-                  }
-                />
-                <div className="review-mask-overlay editor-canvas">
-                  <MaskSurface
-                    key={surfaceRevision}
-                    bounds={bounds}
-                    masks={shapes}
-                    selected={selectedId}
-                    drawing={drawing}
-                    disabled={!ready || busy || playerError}
-                    onSelect={setSelectedId}
-                    onEditStart={() => video.current?.pause()}
-                    onChange={geometry}
-                    onLockedChange={(id) => {
-                      const target = allSegments.find((item) => item.id === id);
-                      if (target) startVerification(target);
-                    }}
-                    onCancel={() => setDrawing(false)}
-                  />
-                </div>
-              </>
-            ) : (
-              <audio
-                {...playerProps}
-                ref={audio}
-                controls
-                aria-label="Chroniony podgląd wersji roboczej audio"
+      {toolbarEl}
+      <div
+        className="editor-body"
+        style={{
+          gridTemplateColumns: [
+            ...(layout.side === "left" && layout.inspector
+              ? ["var(--insp-w)", "var(--gutter)"]
+              : []),
+            "minmax(0, 1fr)",
+            ...(layout.side === "right" && layout.inspector
+              ? ["var(--gutter)", "var(--insp-w)"]
+              : []),
+          ].join(" "),
+        }}
+      >
+        {layout.side === "left" && layout.inspector && (
+          <>
+            {inspectorEl}
+            {inspectorResizer}
+          </>
+        )}
+        <div className="editor-center">
+          {monitorEl}
+          {layout.dock && (
+            <>
+              <Resizer
+                axis="y"
+                sign={-1}
+                label="Wysokość osi czasu"
+                measure={() =>
+                  dock.current?.getBoundingClientRect().height ?? 0
+                }
+                min={96}
+                max={() => (workspace.current?.clientHeight ?? 800) - 330}
+                onResize={(dockHeight) => patch({ dockHeight })}
+                onReset={() => patch({ dockHeight: null })}
               />
-            )}
-          </div>
-          <div className="editor-transport">
-            <button
-              className="editor-tool"
-              disabled={!ready}
-              onClick={togglePlayback}
-              title={
-                playerError
-                  ? "Podgląd jest niedostępny"
-                  : ready
-                    ? "Odtwarzanie · Spacja"
-                    : "Wczytywanie podglądu"
-              }
-            >
-              {playing ? "Pauza" : "Odtwórz"}
-            </button>
-            <output>
-              {seconds(time)} / {seconds(duration)}
-            </output>
-            <input
-              type="range"
-              min={clip?.grant.start ?? 0}
-              max={clip ? clip.grant.end - 1 : duration}
-              step={1}
-              value={limit(
-                time,
-                clip?.grant.start ?? 0,
-                clip ? clip.grant.end - 1 : duration,
-              )}
-              aria-label="Przewijanie odtwarzacza"
-              aria-valuetext={seconds(time)}
-              disabled={!ready}
-              onChange={(event) => seek(event.currentTarget.valueAsNumber)}
-            />
-            <input
-              className="editor-volume"
-              type="range"
-              min={0}
-              max={1}
-              step={0.05}
-              value={volume}
-              aria-label="Głośność"
-              disabled={!!clip}
-              onChange={(event) => {
-                const next = event.currentTarget.valueAsNumber;
-                setVolume(next);
-                const player = video.current ?? audio.current;
-                if (player) player.volume = next;
-              }}
-            />
-            {bounds && (
-              <button
-                className="editor-tool"
-                type="button"
-                onClick={() => {
-                  const operation = document.fullscreenElement
-                    ? document.exitFullscreen()
-                    : monitor.current?.requestFullscreen?.();
-                  void operation?.catch(() =>
-                    setError("Pełny ekran jest niedostępny."),
-                  );
-                }}
-              >
-                Pełny ekran
-              </button>
-            )}
-          </div>
-        </div>
-        <aside
-          className="editor-properties"
-          id="local-heading"
-          aria-label="Maski i właściwości"
-        >
-          <div className="editor-properties-heading">
-            <h3>Maski</h3>
-            {bounds && (
-              <button
-                className="editor-tool"
-                disabled={busy || playerError || masks.length >= MAX_MASKS}
-                title={
-                  playerError
-                    ? "Podgląd obrazu jest potrzebny do wskazania obszaru maski"
-                    : masks.length >= MAX_MASKS
-                      ? "Osiągnięto limit korekt"
-                      : undefined
-                }
-                onClick={() => add()}
-              >
-                Dodaj lokalną maskę
-              </button>
-            )}
-          </div>
-          {!bounds && <p>Korekty masek obrazu nie dotyczą pliku audio.</p>}
-          {list
-            .filter((segment) => spatial(segment.events[0]))
-            .map((segment) => (
-              <button
-                key={segment.id}
-                className="editor-mask-item"
-                aria-pressed={segment.id === selectedId}
-                onClick={() => {
-                  setSelectedId(segment.id);
-                  if (time < segment.start || time >= segment.end)
-                    seek(segment.start);
-                }}
-              >
-                {segment.label}{" "}
-                <small>
-                  {seconds(segment.start)} – {seconds(segment.end)}
-                </small>
-              </button>
-            ))}
-          {selectedBox && editable && existing?.operation !== "remove" && (
-            <fieldset className="editor-fields" disabled={busy}>
-              <legend>Wybrana maska</legend>
-              <details className="editor-advanced">
-                <summary>Zaawansowane współrzędne</summary>
-                <div>
-                  {(
-                    [
-                      ["x", "X (px)"],
-                      ["y", "Y (px)"],
-                      ["width", "Szerokość (px)"],
-                      ["height", "Wysokość (px)"],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <label key={field}>
-                      {label}
-                      <input
-                        type="number"
-                        value={selectedBox[field]}
-                        onChange={(event) =>
-                          selectedGeometry(
-                            field,
-                            event.currentTarget.valueAsNumber,
-                          )
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-              </details>
-              {selected &&
-                (["start", "end"] as const).map((edge) => (
-                  <label key={edge}>
-                    {edge === "start" ? "Początek (s)" : "Koniec (s)"}
-                    <input
-                      type="number"
-                      step={0.001}
-                      value={selected[edge] / 1000}
-                      onChange={(event) =>
-                        trim(
-                          selected,
-                          edge,
-                          event.currentTarget.valueAsNumber * 1000,
-                        )
-                      }
-                    />
-                  </label>
-                ))}
-              <button
-                className="editor-tool"
-                onClick={keyframe}
-                title="Dodaj pozycję i rozmiar w bieżącym czasie"
-                disabled={
-                  !selected || time < selected.start || time >= selected.end
-                }
-              >
-                Dodaj klatkę kluczową
-              </button>
-              <button
-                className="editor-tool"
-                aria-label={`Przesuń lokalną maskę ${existing ? masks.indexOf(existing) + 1 : 1} klawiszami strzałek`}
-                onKeyDown={(event) => {
-                  const delta = (
-                    {
-                      ArrowLeft: ["x", -1],
-                      ArrowRight: ["x", 1],
-                      ArrowUp: ["y", -1],
-                      ArrowDown: ["y", 1],
-                    } as const
-                  )[event.key as "ArrowLeft"];
-                  if (!delta) return;
-                  event.preventDefault();
-                  selectedGeometry(
-                    delta[0],
-                    selectedBox[delta[0]] +
-                      delta[1] * (event.shiftKey ? 10 : 1),
-                  );
-                }}
-              >
-                Przesuń strzałkami
-              </button>
-              {existing?.keyframes?.map((key) => (
-                <div key={key.at_ms} className="editor-keyframe">
-                  <button
-                    type="button"
-                    className="editor-tool"
-                    onClick={() => seek(key.at_ms)}
-                  >
-                    {seconds(key.at_ms)}
-                  </button>
-                  <button
-                    type="button"
-                    className="editor-tool"
-                    aria-label={`Usuń klatkę kluczową ${seconds(key.at_ms)}`}
-                    onClick={() =>
-                      update({
-                        ...existing,
-                        bbox: selectedBox,
-                        keyframes: existing.keyframes?.filter(
-                          (item) => item !== key,
-                        ),
-                      })
-                    }
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              {!!existing?.keyframes?.length && (
-                <p>Sprawdź pokrycie obiektu między klatkami kluczowymi.</p>
-              )}
-            </fieldset>
-          )}
-          {protectedRanges.length > 0 && (
-            <div className="editor-protected">
-              <h4>Chronione przedziały</h4>
-              {(protectedRanges.length <= 8
-                ? protectedRanges
-                : protectedRanges.filter((segment) => segment.id === selectedId)
-              ).map((segment) => (
-                <button
-                  type="button"
-                  className="editor-tool"
-                  key={segment.id}
-                  disabled={!session || accessBusy}
-                  onClick={() => {
-                    setSelectedId(segment.id);
-                    startVerification(segment);
-                  }}
-                >
-                  Zweryfikuj chroniony przedział {seconds(segment.start)} –{" "}
-                  {seconds(segment.end)} ({seconds(segment.end - segment.start)}
-                  )
-                </button>
-              ))}
-              {protectedRanges.length > 8 && !protectedSegment(selected) && (
-                <p>Wybierz przedział na osi czasu.</p>
-              )}
-            </div>
-          )}
-          {protectedPlans.map((plan) => {
-            const grant = grants.find((item) => item.id === plan.id);
-            const source = protectedRanges.find(
-              (segment) => segment.id === grant?.segmentId,
-            );
-            return (
-              <div key={plan.id} className="editor-pending-protected">
-                <p>
-                  {plan.operation === "remove"
-                    ? "Zaplanowane usunięcie"
-                    : "Zaplanowane zastąpienie"}{" "}
-                  · {seconds(plan.start)} – {seconds(plan.end)}
-                </p>
-                {grant && source && !grantReady(grant, wallClock()) && (
-                  <button
-                    className="editor-tool"
-                    type="button"
-                    onClick={() => {
-                      if (
-                        clip?.grant.id === grant.id &&
-                        grant.deadline > Date.now()
-                      ) {
-                        seek(grant.start);
-                        return;
-                      }
-                      startVerification(source, false, grant);
-                    }}
-                  >
-                    {grant.deadline <= wallClock()
-                      ? "Odnów dostęp do klipu"
-                      : "Otwórz klip do weryfikacji"}
-                  </button>
-                )}
-                {grant && grantReady(grant, wallClock()) && source && (
-                  <button
-                    className="editor-tool"
-                    type="button"
-                    onClick={() => startVerification(source, false, grant)}
-                  >
-                    Wróć do chronionego zakresu
-                  </button>
-                )}
+              <div className="editor-dock" ref={dock}>
+                {timelineEl}
               </div>
-            );
-          })}
-          {report.manual_verifications?.map((decision) => (
-            <p key={decision.start_ms}>
-              Rozstrzygnięcie ręczne · {seconds(decision.start_ms)} –{" "}
-              {seconds(decision.end_ms)} ·{" "}
-              {decision.boxes?.length || decision.timed_boxes?.length
-                ? "Maski zastępcze"
-                : "Pełna maska usunięta"}
-            </p>
-          ))}
-        </aside>
+            </>
+          )}
+        </div>
+        {layout.side === "right" && layout.inspector && (
+          <>
+            {inspectorResizer}
+            {inspectorEl}
+          </>
+        )}
       </div>
-      <ReviewTimeline
-        segments={allSegments}
-        duration={duration}
-        time={time}
-        selected={selected ?? null}
-        disabled={busy}
-        onSelect={selectSegment}
-        onSeek={seek}
-        range={range}
-        rangeMode={rangeMode}
-        onToggleRange={() => {
-          setRangeMode(!rangeMode);
-          setRange(null);
-        }}
-        onRange={(value) => {
-          setRange(value);
-          setRangeMode(false);
-          seek(value.start);
-        }}
-        audioOnly={!bounds}
-        onTrim={trim}
-        canTrim={(segment) =>
-          !protectedSegment(segment) && spatial(segment.events[0])
-        }
-      />
-      <ReviewDiagnostics
-        report={report}
-        selected={selected ?? null}
-        onSeek={seek}
-        onCorrect={(event) => {
-          const segment = eventToSegment.get(event.id) ?? {
-            id: event.id,
-            start: event.start_ms,
-            end: event.end_ms,
-            events: [event],
-            lane: "FACE",
-            label: kinds[event.kind],
-          };
-          const mask = sourceMask(
-            { ...segment, start: event.start_ms, end: event.end_ms },
-            event,
-          );
-          if (mask) {
-            seek(event.start_ms);
-            update(mask);
-          }
-        }}
-        canCorrect={(event) =>
-          !busy &&
-          !isProtected(event) &&
-          spatial(event) &&
-          !masks.some((mask) => mask.event_id === event.id)
-        }
-        disabled={busy}
-      />
+
       {access && (
         <EditorDialog
           title="Dostęp do chronionego fragmentu"
@@ -1699,6 +2126,38 @@ function Editor({
             }
           }}
         />
+      )}
+      {help && (
+        <EditorDialog title="Skróty klawiszowe" onClose={() => setHelp(false)}>
+          <div className="editor-shortcuts">
+            {shortcutGroups.map((group) => (
+              <section key={group.title}>
+                <h4>{group.title}</h4>
+                <dl>
+                  {group.items.map((item) => (
+                    <div key={item.label}>
+                      <dt>
+                        {item.keys.map((key, index) => (
+                          <kbd key={index}>{key}</kbd>
+                        ))}
+                      </dt>
+                      <dd>{item.label}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))}
+          </div>
+          <div className="editor-dialog-actions">
+            <button
+              type="button"
+              className="editor-tool"
+              onClick={() => setHelp(false)}
+            >
+              Zamknij
+            </button>
+          </div>
+        </EditorDialog>
       )}
     </section>
   );

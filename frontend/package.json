@@ -16,6 +16,8 @@
     "format:check": "prettier --check src e2e scripts *.ts *.js *.json *.html"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

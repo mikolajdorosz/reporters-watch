@@ -114,7 +114,7 @@ Dane kont znajdują się lokalnie w `secrets/demo-accounts.json`. Każde konto m
 ![login.png](screenshots/login.png)
 
 2. Przeciągnij jeden plik do pola importu albo wybierz go z dysku.
-3. Zaznacz co najmniej jedną cechę: **FACE**, **TEXT** lub **VOICE**.
+3. Zaznacz co najmniej jedną cechę: **Twarz**, **Tekst** lub **Głos**.
 4. Sprawdź dostępność workera i adapterów. W razie potrzeby wybierz **„Odśwież dostępność funkcji”**.
 5. Opcjonalnie wybierz profil reportera. W wersji demonstracyjnej jest to kontrolowany placeholder, a nie rozpoznawanie biometryczne.
 6. Wybierz **„Rozpocznij anonimizację”**.
@@ -137,22 +137,22 @@ Dane kont znajdują się lokalnie w `secrets/demo-accounts.json`. Każde konto m
 | `SAFE_BLOCKED` | System zablokował wynik, bo nie może potwierdzić bezpiecznego przetworzenia. |
 | `EXPIRED` | Upłynął termin przechowywania materiału. |
 
-![my-tasks.png](screenshots/my-tasks.png)
-
 ![processing-task.png](screenshots/processing-task.png)
+
+![my-tasks.png](screenshots/my-tasks.png)
 
 ### 4.3. Przegląd i korekta masek
 
 Otwórz zadanie ze statusem `IN_REVIEW`. W widoku materiału dostępne są odtwarzacz, oś czasu, lista zdarzeń i narzędzia edycji.
 
 - **Przejście do zdarzenia:** wybierz zdarzenie na osi czasu lub przesuń wskaźnik odtwarzania do wybranego momentu.
-- **Przesunięcie maski:** wybierz narzędzie **„Zaznacz”**, kliknij maskę na obrazie i przeciągnij ją w nowe miejsce.
+- **Przesunięcie maski:** wybierz narzędzie **„Zaznacz”**, kliknij maskę na obrazie i przeciągnij ją w nowe miejsce. Automatycznie utworzy się nowa lokalna maska - **bezpośrednia modyfikacja masek nie jest możliwa**.
 - **Dodanie maski:** wybierz **„Rysuj”** i przeciągnij po obrazie, zaznaczając prostokątny obszar.
-- **Usunięcie maski:** zaznacz zwykłą maskę i wybierz **„Usuń”**. Masek bezpieczeństwa nie można dowolnie wyłączyć.
+- **Usunięcie maski:** zaznacz zwykłą maskę i wybierz **„Usuń”**. Masek bezpieczeństwa nie można dowolnie wyłączyć. Usunięcie zostanie dodane jako zdarzenie i nie sprawi, że maska zniknie z osi czasu.
 - **Precyzyjna korekta:** dla wybranej maski można zmienić współrzędne, czas początku i końca oraz dodać klatki kluczowe.
-- **Cofnięcie zmian:** użyj **„Cofnij”** lub **„Ponów”**. Skróty klawiaturowe to `Ctrl+Z` i `Ctrl+Y`.
+- **Cofnięcie zmian:** użyj **„Cofnij”**, **„Ponów”** lub **„Odrzuć”**.
 
-Zmiany w edytorze są lokalne, dopóki nie wybierzesz **„Zapisz wszystkie korekty”**.
+Zmiany w edytorze są lokalne, dopóki nie wybierzesz **„Zapisz”**. Zapisanie korekt automatycznie wywołuje proces ponownego przetwarzania materiału w celu aplikacji dokonanych zmian.
 
 ![reviewing-task.png](screenshots/reviewing-task.png)
 
@@ -165,25 +165,27 @@ Niektóre wykrycia są oznaczone jako niepewne lub objęte maską bezpieczeństw
 
 ![protected-frag.png](screenshots/protected-frag.png)
 
-3. Obejrzyj udostępniony fragment oryginału. Podgląd jest ograniczony czasowo (maks. 30 sekund) i odtwarzany bez dźwięku.
-4. Wróć do edytora i zaplanuj zastąpienie maski inną maską albo jej usunięcie, jeśli jest to uzasadnione.
-5. Wybierz **„Zapisz wszystkie korekty”**. Przy zmianie maski bezpieczeństwa podaj uzasadnienie i potwierdź, że obejrzałeś wskazany fragment.
+3. Obejrzyj udostępniony fragment oryginału. Długość odkrytego fragmentu jest ograniczony do maks. 30 sekund i odtwarzany bez dźwięku.
 
 ![uncovered-protected.png](screenshots/uncovered-protected.png)
 
+4. Wróć do edytora i zaplanuj korektę materiału.
+5. Wybierz **„Zapisz”**. Przy zmianie maski bezpieczeństwa podaj uzasadnienie i potwierdź, że obejrzałeś wskazany fragment.
+
+![submitted-uncovered.png](screenshots/submitted-uncovered.png)
+
 ### 4.5. Zatwierdzenie i eksport
 
-1. Obejrzyj aktualną wersję i sprawdź obraz oraz dźwięk.
-2. Upewnij się, że nie ma niezapisanych korekt.
-3. Zaznacz pole potwierdzające przejrzenie bieżącej wersji.
-4. Wybierz **„Zatwierdź wersję”**.
-5. Po zatwierdzeniu wybierz **„Eksportuj wersję”**.
+1. Obejrzyj aktualną wersję i upewnij się, że nie ma niezapisanych korekt.
+2. Zaznacz pole **„Przejrzałem”** potwierdzające przejrzenie bieżącej wersji.**
+3. Wybierz **„Zatwierdź”**.
+4. Po zatwierdzeniu wybierz **„Eksportuj”**.
 
 ![submit-export.png](screenshots/submit-export.png)
 
 ### 4.6. Odzyskanie oryginału
 
-1. Otwórz szczegóły zadania i wybierz **„Odzyskaj oryginał”**.
+1. Na etapie przetwarzania lub na etapie edycji wersji roboczej otwórz szczegóły zadania i wybierz kolejno **„...”** oraz **„Odzyskaj oryginał”**.
 2. Wpisz uzasadnienie (10–500 znaków).
 3. Podaj świeży, nieużyty kod TOTP.
 4. Wybierz **„Potwierdź i pobierz oryginał”**.

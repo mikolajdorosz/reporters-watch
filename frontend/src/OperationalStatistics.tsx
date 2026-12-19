@@ -11,6 +11,10 @@ export default function OperationalStatistics({
     ["audio_pii_count", "Redakcje mowy"],
     ["voice_count", "Transformacje głosu"],
   ] as const;
+  const numbers = labels.map(([key]) =>
+    typeof statistics[key] === "number" ? (statistics[key] as number) : 0,
+  );
+  const peak = Math.max(1, ...numbers);
   return (
     <section className="operational-stats" aria-labelledby="stats-heading">
       <h3 id="stats-heading">Statystyki operacyjne</h3>
@@ -19,7 +23,7 @@ export default function OperationalStatistics({
         recall/skuteczności.
       </p>
       <dl>
-        {labels.map(([key, label]) => (
+        {labels.map(([key, label], index) => (
           <div key={key}>
             <dt>{label}</dt>
             <dd>
@@ -27,6 +31,9 @@ export default function OperationalStatistics({
                 ? String(statistics[key])
                 : "brak danych"}
             </dd>
+            <span className="stat-bar" aria-hidden="true">
+              <i style={{ width: `${(100 * numbers[index]) / peak}%` }} />
+            </span>
           </div>
         ))}
         <div>

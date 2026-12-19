@@ -100,138 +100,150 @@ export default function ImportForm({
         </div>
       </section>
     );
+  const size = file
+    ? `${new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 }).format(file.size / 1048576)} MiB`
+    : "";
   return (
-    <section
-      className="import-panel workspace-surface workspace-inset"
-      aria-labelledby="import-heading"
-    >
-      <h2 id="import-heading">Plik i zakres anonimizacji</h2>
-      <p>
-        MP4 / MOV (H.264 lub H.265, AAC) lub MP3 · maks. 30 min · wideo 720p–4K.
-        Serwer sprawdza rzeczywistą zawartość pliku. Limit prototypu: 256 MiB na
-        plik i jeden import naraz.
-      </p>
+    <section className="import-panel" aria-labelledby="import-heading">
       <form onSubmit={submit} aria-busy={busy}>
-        <fieldset disabled={busy}>
-          <label
-            className={`upload-target${dragging ? " dragging" : ""}`}
-            onDragOver={(event) => {
-              event.preventDefault();
-              if (!busy) setDragging(true);
-            }}
-            onDragLeave={(event) => {
-              if (
-                !event.currentTarget.contains(
-                  event.relatedTarget as Node | null,
-                )
-              )
-                setDragging(false);
-            }}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              if (busy) return;
-              if (event.dataTransfer.files.length !== 1) {
-                setError("Przeciągnij jeden plik.");
-                return;
-              }
-              setError("");
-              setFile(event.dataTransfer.files[0]);
-            }}
-          >
-            <strong>Plik do importu</strong>
-            <span>Przeciągnij tutaj plik lub użyj przycisku wyboru.</span>
-            <span className="upload-choose">Wybierz plik z dysku</span>
-            <input
-              type="file"
-              name="file"
-              aria-label="Plik do importu"
-              accept=".mp4,.mov,.mp3"
-              onChange={(event) => {
-                if (event.currentTarget.files?.[0]) {
-                  setFile(event.currentTarget.files[0]);
-                  setError("");
-                }
+        <fieldset disabled={busy} className="import-grid">
+          <div className="import-source">
+            <label
+              className={`upload-target${dragging ? " dragging" : ""}${file ? " filled" : ""}`}
+              onDragOver={(event) => {
+                event.preventDefault();
+                if (!busy) setDragging(true);
               }}
-            />
-          </label>
-          {file && (
-            <div className="selected-file" role="status">
-              <strong>{file.name}</strong>
-              <span>
-                {new Intl.NumberFormat("pl-PL", {
-                  maximumFractionDigits: 2,
-                }).format(file.size / 1048576)}{" "}
-                MiB
-              </span>
-            </div>
-          )}
-          <fieldset className="features">
-            <legend>Cechy do anonimizacji — co najmniej jedna</legend>
-            {(Object.keys(featureNames) as api.Feature[]).map((feature) => (
-              <label key={feature}>
-                <input
-                  type="checkbox"
-                  aria-label={featureNames[feature]}
-                  aria-describedby={`availability-${feature}`}
-                  checked={features.includes(feature)}
-                  onChange={(event) =>
-                    setFeatures((current) =>
-                      event.target.checked
-                        ? [...current, feature]
-                        : current.filter((value) => value !== feature),
-                    )
+              onDragLeave={(event) => {
+                if (
+                  !event.currentTarget.contains(
+                    event.relatedTarget as Node | null,
+                  )
+                )
+                  setDragging(false);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                setDragging(false);
+                if (busy) return;
+                if (event.dataTransfer.files.length !== 1) {
+                  setError("Przeciągnij jeden plik.");
+                  return;
+                }
+                setError("");
+                setFile(event.dataTransfer.files[0]);
+              }}
+            >
+              <span className="frame-marks" aria-hidden="true" />
+              <strong>Plik do importu</strong>
+              <span>Przeciągnij tutaj plik lub użyj przycisku wyboru.</span>
+              <span className="upload-choose">Wybierz plik z dysku</span>
+              <input
+                type="file"
+                name="file"
+                aria-label="Plik do importu"
+                accept=".mp4,.mov,.mp3"
+                onChange={(event) => {
+                  if (event.currentTarget.files?.[0]) {
+                    setFile(event.currentTarget.files[0]);
+                    setError("");
                   }
-                />
-                {featureNames[feature]}
-                <small
-                  className="feature-availability"
-                  id={`availability-${feature}`}
-                >
-                  {available?.[feature] === undefined
-                    ? "Brak potwierdzenia"
-                    : available[feature]
-                      ? "Dostępna"
-                      : "Niedostępna"}
-                </small>
-              </label>
-            ))}
-          </fieldset>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setReadinessAttempt((attempt) => attempt + 1)}
-          >
-            Odśwież dostępność funkcji
-          </button>
-          <label>
-            Profil reportera
-            <select name="profile" defaultValue="">
-              <option value="">Bez profilu reportera</option>
-              {profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.display_name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p className="field-help">
-            Profil demo i sygnał głosu są placeholderami technicznymi. Nie
-            rozpoznają tożsamości; niepewny mówca nie jest uznawany za
-            reportera.
-          </p>
-          <button disabled={busy}>
-            {busy ? "Przesyłanie i walidacja…" : "Rozpocznij anonimizację"}
-          </button>
-        </fieldset>
-        {busy && (
-          <ActiveStage label="Import w toku · oczekiwanie na odpowiedź serwera" />
-        )}
-        {error && (
-          <div className="form-error" role="alert" tabIndex={-1} ref={alert}>
-            {error}
+                }}
+              />
+            </label>
+            {file && (
+              <div className="selected-file" role="status">
+                <strong>{file.name}</strong>
+                <span className="mono">{size}</span>
+              </div>
+            )}
+            <p className="field-help">
+              MP4 / MOV (H.264 lub H.265, AAC) lub MP3 · maks. 30 min · wideo
+              720p–4K. Serwer sprawdza rzeczywistą zawartość pliku. Limit
+              prototypu: 256 MiB na plik i jeden import naraz.
+            </p>
           </div>
-        )}
+          <aside className="import-scope">
+            <h2 id="import-heading">Plik i zakres anonimizacji</h2>
+            <fieldset className="features">
+              <legend>Cechy do anonimizacji — co najmniej jedna</legend>
+              {(Object.keys(featureNames) as api.Feature[]).map((feature) => (
+                <label key={feature} className="feature-option">
+                  <input
+                    type="checkbox"
+                    aria-label={featureNames[feature]}
+                    aria-describedby={`availability-${feature}`}
+                    checked={features.includes(feature)}
+                    onChange={(event) =>
+                      setFeatures((current) =>
+                        event.target.checked
+                          ? [...current, feature]
+                          : current.filter((value) => value !== feature),
+                      )
+                    }
+                  />
+                  <span className="feature-name">{featureNames[feature]}</span>
+                  <small
+                    className="feature-availability"
+                    id={`availability-${feature}`}
+                    data-state={
+                      available?.[feature] === undefined
+                        ? "unknown"
+                        : available[feature]
+                          ? "ok"
+                          : "off"
+                    }
+                  >
+                    {available?.[feature] === undefined
+                      ? "Brak potwierdzenia"
+                      : available[feature]
+                        ? "Dostępna"
+                        : "Niedostępna"}
+                  </small>
+                </label>
+              ))}
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setReadinessAttempt((attempt) => attempt + 1)}
+              >
+                Odśwież dostępność funkcji
+              </button>
+            </fieldset>
+            <label>
+              Profil reportera
+              <select name="profile" defaultValue="">
+                <option value="">Bez profilu reportera</option>
+                {profiles.map((profile) => (
+                  <option key={profile.id} value={profile.id}>
+                    {profile.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="field-help">
+              Profil demo i sygnał głosu są placeholderami technicznymi. Nie
+              rozpoznają tożsamości; niepewny mówca nie jest uznawany za
+              reportera.
+            </p>
+            <button className="import-submit" disabled={busy}>
+              {busy ? "Przesyłanie i walidacja…" : "Rozpocznij anonimizację"}
+            </button>
+            {busy && (
+              <ActiveStage label="Import w toku · oczekiwanie na odpowiedź serwera" />
+            )}
+            {error && (
+              <div
+                className="form-error"
+                role="alert"
+                tabIndex={-1}
+                ref={alert}
+              >
+                {error}
+              </div>
+            )}
+          </aside>
+        </fieldset>
       </form>
     </section>
   );

@@ -107,12 +107,50 @@ export default function MaterialDetail({
   const queued = job?.status_history
     ?.filter((entry) => entry.status === "QUEUED")
     .at(-1);
-  return (
-    <article className="material-detail">
+  const extras = job && (
+    <>
+      <details className="material-metadata">
+        <summary>Szczegóły materiału i retencja</summary>
+        <dl>
+          <dt>Dodano</dt>
+          <dd>{displayDate(job.created_at)}</dd>
+          <dt>Retencja do</dt>
+          <dd>{displayDate(job.expires_at)}</dd>
+          <dt>Format</dt>
+          <dd>
+            {job.metadata.container.toUpperCase()} ·{" "}
+            {[job.metadata.video_codec, job.metadata.audio_codec]
+              .filter(Boolean)
+              .join(" / ")}
+          </dd>
+          <dt>Profil reportera</dt>
+          <dd>
+            {job.reporter_profile_id ? "Profil demonstracyjny" : "Bez profilu"}
+          </dd>
+          <dt>Identyfikator</dt>
+          <dd className="mono">{job.id}</dd>
+        </dl>
+        {!recoveryOnly && editor && (
+          <OperationalStatistics statistics={job.statistics} />
+        )}
+      </details>
+      <section className="material-recovery" aria-label="Odzyskanie oryginału">
+        <h2>Odzyskanie oryginału</h2>
+        <p>Wymaga świeżego kodu MFA i uzasadnienia.</p>
+        <RecoveryControl
+          job={job}
+          session={session}
+          onUnauthorized={onUnauthorized}
+        />
+      </section>
+    </>
+  );
+  const head = (
+    <header className="detail-head">
       <a className="workspace-back" href="/materials" data-route>
         ← Moje materiały
       </a>
-      <div className="workspace-heading">
+      <div className="detail-title">
         <div>
           <h1 ref={heading} tabIndex={-1}>
             {job ? materialName(job) : "Materiał"}
@@ -136,42 +174,53 @@ export default function MaterialDetail({
           </span>
         )}
       </div>
-      {error && (
-        <div className="form-error material-load-error" role="alert">
-          {error}{" "}
-          <button
-            className="secondary"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Sprawdź ponownie
-          </button>
-        </div>
-      )}
+    </header>
+  );
+  const failure = error && (
+    <div className="form-error material-load-error" role="alert">
+      {error}{" "}
+      <button
+        className="secondary"
+        onClick={() => setAttempt((value) => value + 1)}
+      >
+        Sprawdź ponownie
+      </button>
+    </div>
+  );
+  if (job && editor)
+    return (
+      <article className="material-detail studio">
+        {failure}
+        <ReviewPanel
+          key={`${job.id}-${job.version}-${job.status}`}
+          job={job}
+          session={session}
+          onUnauthorized={onUnauthorized}
+          onJobUpdated={(next) => {
+            setJob(next);
+            setAttempt((value) => value + 1);
+          }}
+          extras={extras}
+          lead={head}
+        />
+      </article>
+    );
+  return (
+    <article className="material-detail page-detail">
+      {head}
+      {failure}
       {!job && !error && (
         <p className="empty" role="status">
           Wczytywanie materiału…
         </p>
       )}
       {job && (
-        <>
-          {editor && (
-            <>
-              <ReviewPanel
-                key={`${job.id}-${job.version}-${job.status}`}
-                job={job}
-                session={session}
-                onUnauthorized={onUnauthorized}
-                onJobUpdated={(next) => {
-                  setJob(next);
-                  setAttempt((value) => value + 1);
-                }}
-              />
-            </>
-          )}
-          {!editor && !recoveryOnly && (
+        <div className="detail-grid">
+          {!recoveryOnly && (
             <section
-              className="workspace-surface workspace-inset processing-view"
+              className="processing-view"
               aria-labelledby="process-heading"
+              data-live={processing ? "true" : "false"}
             >
               <h2 id="process-heading">
                 {processing
@@ -260,46 +309,8 @@ export default function MaterialDetail({
               )}
             </section>
           )}
-          <details className="workspace-surface workspace-inset material-metadata">
-            <summary>Szczegóły materiału i retencja</summary>
-            <dl>
-              <dt>Dodano</dt>
-              <dd>{displayDate(job.created_at)}</dd>
-              <dt>Retencja do</dt>
-              <dd>{displayDate(job.expires_at)}</dd>
-              <dt>Format</dt>
-              <dd>
-                {job.metadata.container.toUpperCase()} ·{" "}
-                {[job.metadata.video_codec, job.metadata.audio_codec]
-                  .filter(Boolean)
-                  .join(" / ")}
-              </dd>
-              <dt>Profil reportera</dt>
-              <dd>
-                {job.reporter_profile_id
-                  ? "Profil demonstracyjny"
-                  : "Bez profilu"}
-              </dd>
-              <dt>Identyfikator</dt>
-              <dd>{job.id}</dd>
-            </dl>
-            {!recoveryOnly && editor && (
-              <OperationalStatistics statistics={job.statistics} />
-            )}
-          </details>
-          <section
-            className="workspace-surface workspace-inset material-recovery"
-            aria-label="Odzyskanie oryginału"
-          >
-            <h2>Odzyskanie oryginału</h2>
-            <p>Wymaga świeżego kodu MFA i uzasadnienia.</p>
-            <RecoveryControl
-              job={job}
-              session={session}
-              onUnauthorized={onUnauthorized}
-            />
-          </section>
-        </>
+          <div className="detail-side">{extras}</div>
+        </div>
       )}
     </article>
   );

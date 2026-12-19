@@ -149,9 +149,7 @@ it("creates an event override and a new added mask without silently approving", 
   await userEvent.click(
     await screen.findByRole("button", { name: "Skoryguj zdarzenie face-1" }),
   );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Dodaj lokalną maskę" }),
-  );
+  fireEvent.keyDown(document.querySelector(".editor-workspace")!, { key: "n" });
   await userEvent.click(
     screen.getByRole("button", { name: "Zapisz wszystkie korekty" }),
   );

@@ -61,22 +61,42 @@ API i worker korzystają ze wspólnego wolumenu zaszyfrowanych plików oraz z od
 
 ## 5. Frontend
 
-Frontend odpowiada za obsługę użytkownika i wyświetlanie stanu zadania. Główne komponenty:
+Frontend odpowiada za interfejs użytkownika, obsługę sesji, zarządzanie zadaniami oraz przegląd i edycję wyników anonimizacji.
+
+### Główne komponenty
 
 | Komponent | Funkcja |
 |---|---|
-| `App.tsx` | Logowanie, sesja i nawigacja. |
-| `Dashboard.tsx` | Lista materiałów i przełączanie widoków. |
-| `ImportForm.tsx` | Wybór pliku, cech anonimizacji i profilu reportera; kontrola dostępności adapterów. |
-| `MaterialDetail.tsx` | Szczegóły zadania i jego status. |
-| `ReviewPanel.tsx` | Odtwarzacz, narzędzia edycji, korekty, akceptacja i eksport. |
-| `ReviewTimeline.tsx` | Oś czasu zdarzeń i transformacji. |
-| `MaskSurface.tsx` | Interakcja z maskami na obrazie. |
-| `RecoveryControl.tsx` | Formularz kontrolowanego odzyskania oryginału. |
-| `RetentionSettings.tsx` | Ustawienia retencji dla administratora. |
-| `OperationalStatistics.tsx` | Podstawowe statystyki przetwarzania. |
+| `App.tsx` | Główny widok aplikacji, logowanie, zarządzanie sesją, nawigacja i dostęp zależny od roli. |
+| `Dashboard.tsx` | Lista materiałów, wyszukiwanie, filtrowanie statusów, statystyki i ustawienia. |
+| `ImportForm.tsx` | Import plików, wybór cech anonimizacji i profilu reportera oraz sprawdzanie dostępności adapterów. |
+| `MaterialDetail.tsx` | Szczegóły zadania, historia statusów, aktualny etap przetwarzania i retencja. |
+| `ActiveStage.tsx` | Informacja o aktualnym etapie i czasie przetwarzania. |
+| `ReviewPanel.tsx` | Główny edytor materiałów: odtwarzanie, korekty masek, weryfikacja, akceptacja i eksport. |
+| `ReviewTimeline.tsx` | Oś czasu zdarzeń, masek i transformacji oraz panel diagnostyczny wykryć. |
+| `MaskSurface.tsx` | Wyświetlanie masek i obsługa ich edycji bezpośrednio na obrazie. |
+| `EditorDialogs.tsx` | Okna dialogowe edycji i potwierdzania zmian wymagających uzasadnienia. |
+| `NumberField.tsx` | Precyzyjna edycja wartości liczbowych i parametrów masek. |
+| `RecoveryControl.tsx` | Kontrolowane odzyskiwanie oryginałów z ponownym TOTP. |
+| `RetentionSettings.tsx` | Konfiguracja retencji przez administratora. |
+| `OperationalStatistics.tsx` | Prezentacja statystyk przetwarzania. |
+| `ThemeToggle.tsx` | Przełączanie motywu jasnego i ciemnego. |
 
-Komunikacja z API jest realizowana przez `frontend/src/api.ts`. Typy i kontrakty są powiązane z plikiem `contracts/openapi.json`.
+### Moduły pomocnicze
+
+| Moduł | Zastosowanie |
+|---|---|
+| `api.ts` | Komunikacja z backendem, obsługa sesji, żądań CSRF, importu i pobierania plików. |
+| `generated/api.ts` | Typy TypeScript generowane na podstawie kontraktu OpenAPI. |
+| `editorGeometry.ts` | Przeliczanie współrzędnych, rozmiarów i położenia masek. |
+| `editorSession.ts` | Zarządzanie zmianami, historią edycji i korektami. |
+| `editorShortcuts.ts` | Obsługa skrótów klawiszowych. |
+| `editorLayout.tsx`, `editorLayoutState.ts` | Regulacja paneli, ich rozmieszczenia i zapamiętywanie układu edytora. |
+| `timelineProjection.ts` | Grupowanie i odwzorowanie wykryć na osi czasu. |
+| `materials.ts`, `features.ts` | Obsługa statusów zadań i nazw cech anonimizacji. |
+| `theme.ts` | Zarządzanie motywem interfejsu. |
+
+Style aplikacji są podzielone na pliki w `frontend/src/styles/`.
 
 ## 6. Backend
 
