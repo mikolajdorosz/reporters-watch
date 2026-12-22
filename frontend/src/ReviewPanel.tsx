@@ -30,6 +30,7 @@ import { materialName, statusLabels } from "./materials";
 import { ReviewDiagnostics, ReviewTimeline } from "./ReviewTimeline";
 import {
   IconCheck,
+  IconLock,
   IconDiscard,
   IconDraw,
   IconExpand,
@@ -199,6 +200,15 @@ function Editor({
   const [volume, setVolume] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [help, setHelp] = useState(false);
+  const [fs, setFs] = useState(false);
+  useEffect(() => {
+    const sync = () =>
+      setFs(
+        !!monitor.current && document.fullscreenElement === monitor.current,
+      );
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const { layout, patch, set: setLayout } = useEditorLayout();
   const lastVolume = useRef(1);
   const workspace = useRef<HTMLElement>(null);
@@ -1033,6 +1043,7 @@ function Editor({
         video.current?.pause();
         return setDrawing(true);
       case "cancel":
+        if (expanded && !drawing) setExpanded(false);
         setDrawing(false);
         setSurfaceRevision((value) => value + 1);
         return;
@@ -1229,6 +1240,17 @@ function Editor({
     onSeeked: (event: React.SyntheticEvent<HTMLMediaElement>) =>
       setTime(clipStart + Math.round(event.currentTarget.currentTime * 1000)),
   };
+  const activePreset = presets.find((preset) =>
+    (
+      [
+        "inspector",
+        "dock",
+        "diagnostics",
+        "dockHeight",
+        "inspectorWidth",
+      ] as const
+    ).every((key) => preset.layout[key] === layout[key]),
+  )?.id;
   const toolbarEl = (
     <div
       className="editor-toolbar"
@@ -1314,6 +1336,84 @@ function Editor({
           <span className="lbl">Odrzuć</span>
         </button>
       </div>
+      <div className="editor-group editor-group-view">
+        <Popover
+          label="Widok i układ edytora"
+          icon={<IconLayout />}
+          text="Widok"
+        >
+          <div className="editor-menu">
+            <p className="editor-menu-title">Sekcje</p>
+            {(
+              [
+                ["inspector", "Panel masek (P)"],
+                ["dock", "Oś czasu (T)"],
+                ["diagnostics", "Diagnostyka wykryć"],
+              ] as const
+            ).map(([key, label]) => (
+              <label className="editor-menu-row" key={key}>
+                <input
+                  type="checkbox"
+                  checked={layout[key]}
+                  disabled={key === "diagnostics" && !layout.inspector}
+                  onChange={(event) =>
+                    patch({ [key]: event.currentTarget.checked })
+                  }
+                />
+                {label}
+              </label>
+            ))}
+            <p className="editor-menu-title">Położenie panelu masek</p>
+            <div className="editor-menu-seg">
+              {(
+                [
+                  ["left", "Po lewej"],
+                  ["right", "Po prawej"],
+                ] as const
+              ).map(([side, label]) => (
+                <button
+                  key={side}
+                  type="button"
+                  aria-pressed={layout.side === side}
+                  onClick={() => patch({ side })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="editor-menu-title">Gotowe układy</p>
+            <div className="editor-menu-list">
+              {presets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={preset.id === activePreset}
+                  onClick={() =>
+                    setLayout((current) => ({
+                      ...preset.layout,
+                      side: current.side,
+                    }))
+                  }
+                >
+                  {preset.label}
+                  {preset.id === activePreset && <IconCheck />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Popover>
+        <button
+          className="editor-tool editor-iconbtn"
+          type="button"
+          aria-pressed={expanded}
+          aria-label={expanded ? "Zwykły widok" : "Rozszerz edytor"}
+          title={expanded ? "Zwykły widok" : "Rozszerz edytor"}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <IconExpand on={expanded} />
+          <span className="lbl">{expanded ? "Zwiń" : "Rozszerz"}</span>
+        </button>
+      </div>
       {session && (
         <div className="editor-decision" id="approval-heading">
           <h3 className="editor-visually-hidden">
@@ -1394,7 +1494,112 @@ function Editor({
             <IconExport />
             <span className="lbl">Eksportuj</span>
           </button>
+          <button
+            type="button"
+            className="editor-tool editor-iconbtn"
+            aria-label="Skróty klawiszowe"
+            title="Skróty klawiszowe · ?"
+            onClick={() => setHelp(true)}
+          >
+            <IconKeyboard />
+          </button>
         </div>
+      )}
+    </div>
+  );
+  const transportInMonitor = fs || !layout.dock;
+  const transportEl = (
+    <div
+      className="editor-transport"
+      data-overlay={transportInMonitor && !!bounds}
+    >
+      <div className="editor-transport-main">
+        <button
+          className="editor-tool editor-iconbtn"
+          aria-label="Cofnij o 5 sekund"
+          title="Cofnij o 5 s · J"
+          disabled={!ready || !!clip}
+          onClick={() => stepTime(-JUMP_MS)}
+        >
+          <span className="skip">−5 s</span>
+        </button>
+        <button
+          className="editor-tool editor-iconbtn editor-play"
+          aria-label={playing ? "Pauza" : "Odtwórz"}
+          disabled={!ready}
+          onClick={togglePlayback}
+          title={
+            playerError
+              ? "Podgląd jest niedostępny"
+              : ready
+                ? "Odtwarzanie · Spacja"
+                : "Wczytywanie podglądu"
+          }
+        >
+          {playing ? <IconPause /> : <IconPlay />}
+        </button>
+        <button
+          className="editor-tool editor-iconbtn"
+          aria-label="Przewiń o 5 sekund"
+          title="Przewiń o 5 s · L"
+          disabled={!ready || !!clip}
+          onClick={() => stepTime(JUMP_MS)}
+        >
+          <span className="skip">+5 s</span>
+        </button>
+      </div>
+      <output>
+        {seconds(time)} / {seconds(duration)}
+      </output>
+      <input
+        type="range"
+        min={clip?.grant.start ?? 0}
+        max={clip ? clip.grant.end - 1 : duration}
+        step={1}
+        value={limit(
+          time,
+          clip?.grant.start ?? 0,
+          clip ? clip.grant.end - 1 : duration,
+        )}
+        aria-label="Przewijanie odtwarzacza"
+        aria-valuetext={seconds(time)}
+        disabled={!ready}
+        onChange={(event) => seek(event.currentTarget.valueAsNumber)}
+      />
+      <div className="editor-volume-group">
+        <button
+          type="button"
+          className="editor-tool editor-iconbtn"
+          aria-label={volume > 0 ? "Wycisz" : "Włącz dźwięk"}
+          title={`${volume > 0 ? "Wycisz" : "Włącz dźwięk"} · M`}
+          disabled={!!clip}
+          onClick={toggleMute}
+        >
+          <IconVolume level={volume} />
+        </button>
+        <input
+          className="editor-volume"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={volume}
+          aria-label="Głośność"
+          title="Głośność · ↑ ↓"
+          disabled={!!clip}
+          onChange={(event) => setLevel(event.currentTarget.valueAsNumber)}
+        />
+      </div>
+      {bounds && (
+        <button
+          className="editor-tool editor-iconbtn"
+          type="button"
+          aria-label={fs ? "Zamknij pełny ekran" : "Pełny ekran"}
+          title="Pełny ekran · F"
+          onClick={toggleFullscreen}
+        >
+          <IconFullscreen />
+        </button>
       )}
     </div>
   );
@@ -1441,94 +1646,7 @@ function Editor({
           />
         )}
       </div>
-      <div className="editor-transport">
-        <button
-          className="editor-tool editor-iconbtn"
-          aria-label={playing ? "Pauza" : "Odtwórz"}
-          disabled={!ready}
-          onClick={togglePlayback}
-          title={
-            playerError
-              ? "Podgląd jest niedostępny"
-              : ready
-                ? "Odtwarzanie · Spacja"
-                : "Wczytywanie podglądu"
-          }
-        >
-          {playing ? <IconPause /> : <IconPlay />}
-        </button>
-        <button
-          className="editor-tool editor-iconbtn"
-          aria-label="Cofnij o 5 sekund"
-          title="Cofnij o 5 s · J"
-          disabled={!ready || !!clip}
-          onClick={() => stepTime(-JUMP_MS)}
-        >
-          <span className="skip">−5 s</span>
-        </button>
-        <button
-          className="editor-tool editor-iconbtn"
-          aria-label="Przewiń o 5 sekund"
-          title="Przewiń o 5 s · L"
-          disabled={!ready || !!clip}
-          onClick={() => stepTime(JUMP_MS)}
-        >
-          <span className="skip">+5 s</span>
-        </button>
-        <output>
-          {seconds(time)} / {seconds(duration)}
-        </output>
-        <input
-          type="range"
-          min={clip?.grant.start ?? 0}
-          max={clip ? clip.grant.end - 1 : duration}
-          step={1}
-          value={limit(
-            time,
-            clip?.grant.start ?? 0,
-            clip ? clip.grant.end - 1 : duration,
-          )}
-          aria-label="Przewijanie odtwarzacza"
-          aria-valuetext={seconds(time)}
-          disabled={!ready}
-          onChange={(event) => seek(event.currentTarget.valueAsNumber)}
-        />
-        <div className="editor-volume-group">
-          <button
-            type="button"
-            className="editor-tool editor-iconbtn"
-            aria-label={volume > 0 ? "Wycisz" : "Włącz dźwięk"}
-            title={`${volume > 0 ? "Wycisz" : "Włącz dźwięk"} · M`}
-            disabled={!!clip}
-            onClick={toggleMute}
-          >
-            <IconVolume level={volume} />
-          </button>
-          <input
-            className="editor-volume"
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={volume}
-            aria-label="Głośność"
-            title="Głośność · ↑ ↓"
-            disabled={!!clip}
-            onChange={(event) => setLevel(event.currentTarget.valueAsNumber)}
-          />
-        </div>
-        {bounds && (
-          <button
-            className="editor-tool editor-iconbtn"
-            type="button"
-            aria-label="Pełny ekran"
-            title="Pełny ekran · F"
-            onClick={toggleFullscreen}
-          >
-            <IconFullscreen />
-          </button>
-        )}
-      </div>
+      {transportInMonitor && transportEl}
     </div>
   );
   const diagnosticsEl = (
@@ -1703,24 +1821,30 @@ function Editor({
         </fieldset>
       )}
       {protectedRanges.length > 0 && (
-        <div className="editor-protected">
-          <h4>Chronione przedziały</h4>
+        <div className="editor-protected editor-mask-list">
+          <div className="editor-properties-heading">
+            <h3>Chronione przedziały</h3>
+          </div>
           {(protectedRanges.length <= 8
             ? protectedRanges
             : protectedRanges.filter((segment) => segment.id === selectedId)
           ).map((segment) => (
             <button
               type="button"
-              className="editor-tool"
+              className="editor-mask-item"
               key={segment.id}
+              aria-label={`Zweryfikuj chroniony przedział ${seconds(segment.start)} – ${seconds(segment.end)} (${seconds(segment.end - segment.start)})`}
+              aria-pressed={segment.id === selectedId}
               disabled={!session || accessBusy}
               onClick={() => {
                 setSelectedId(segment.id);
                 startVerification(segment);
               }}
             >
-              Zweryfikuj chroniony przedział {seconds(segment.start)} –{" "}
-              {seconds(segment.end)} ({seconds(segment.end - segment.start)})
+              Chroniony <IconLock />
+              <small>
+                {seconds(segment.start)} – {seconds(segment.end)}
+              </small>
             </button>
           ))}
           {protectedRanges.length > 8 && !protectedSegment(selected) && (
@@ -1735,7 +1859,7 @@ function Editor({
         );
         return (
           <div key={plan.id} className="editor-pending-protected">
-            <p>
+            <p className="editor-mask-item static">
               {plan.operation === "remove"
                 ? "Zaplanowane usunięcie"
                 : "Zaplanowane zastąpienie"}{" "}
@@ -1861,97 +1985,12 @@ function Editor({
         </div>
         <div className="editor-header-actions">
           <Popover
-            label="Widok i układ edytora"
-            icon={<IconLayout />}
-            text="Widok"
+            label="Więcej opcji materiału"
+            icon={<IconMore />}
+            align="right"
           >
-            <div className="editor-menu">
-              <p className="editor-menu-title">Sekcje</p>
-              {(
-                [
-                  ["inspector", "Panel masek (P)"],
-                  ["dock", "Oś czasu (T)"],
-                  ["diagnostics", "Diagnostyka wykryć"],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="editor-menu-row" key={key}>
-                  <input
-                    type="checkbox"
-                    checked={layout[key]}
-                    disabled={key === "diagnostics" && !layout.inspector}
-                    onChange={(event) =>
-                      patch({ [key]: event.currentTarget.checked })
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-              <p className="editor-menu-title">Położenie panelu masek</p>
-              <div className="editor-menu-seg">
-                {(
-                  [
-                    ["left", "Po lewej"],
-                    ["right", "Po prawej"],
-                  ] as const
-                ).map(([side, label]) => (
-                  <button
-                    key={side}
-                    type="button"
-                    aria-pressed={layout.side === side}
-                    onClick={() => patch({ side })}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <p className="editor-menu-title">Gotowe układy</p>
-              <div className="editor-menu-list">
-                {presets.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() =>
-                      setLayout((current) => ({
-                        ...preset.layout,
-                        side: current.side,
-                      }))
-                    }
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="editor-menu-help"
-                onClick={() => setHelp(true)}
-              >
-                <IconKeyboard /> Skróty klawiszowe <kbd>?</kbd>
-              </button>
-            </div>
+            <div className="editor-menu editor-extras">{extras}</div>
           </Popover>
-          {extras && (
-            <Popover
-              label="Więcej opcji materiału"
-              icon={<IconMore />}
-              align="right"
-            >
-              <div className="editor-menu editor-extras">{extras}</div>
-            </Popover>
-          )}
-          <button
-            className="editor-tool editor-iconbtn"
-            type="button"
-            aria-pressed={expanded}
-            aria-label={expanded ? "Zwykły widok" : "Rozszerz edytor"}
-            title={expanded ? "Zwykły widok" : "Rozszerz edytor"}
-            onClick={() => setExpanded(!expanded)}
-          >
-            <IconExpand on={expanded} />
-            <span className="lbl">
-              {expanded ? "Zwykły widok" : "Rozszerz"}
-            </span>
-          </button>
         </div>
       </header>
       {(dirty || busy) && (
@@ -2028,13 +2067,14 @@ function Editor({
                 measure={() =>
                   dock.current?.getBoundingClientRect().height ?? 0
                 }
-                min={96}
+                min={140}
                 max={() => (workspace.current?.clientHeight ?? 800) - 330}
                 onResize={(dockHeight) => patch({ dockHeight })}
                 onReset={() => patch({ dockHeight: null })}
               />
               <div className="editor-dock" ref={dock}>
-                {timelineEl}
+                {!transportInMonitor && transportEl}
+                <div className="editor-dock-body">{timelineEl}</div>
               </div>
             </>
           )}

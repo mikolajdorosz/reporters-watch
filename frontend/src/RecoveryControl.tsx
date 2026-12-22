@@ -153,12 +153,7 @@ function RecoveryDialog({
             {error}
           </p>
         )}
-        <div className="button-row">
-          <button disabled={busy}>
-            {busy
-              ? "Weryfikacja i pobieranie…"
-              : "Potwierdź i pobierz oryginał"}
-          </button>
+        <div className="editor-dialog-actions">
           <button
             type="button"
             className="secondary"
@@ -166,6 +161,11 @@ function RecoveryDialog({
             onClick={onClose}
           >
             Anuluj
+          </button>
+          <button disabled={busy}>
+            {busy
+              ? "Weryfikacja i pobieranie…"
+              : "Potwierdź i pobierz oryginał"}
           </button>
         </div>
       </form>

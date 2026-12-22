@@ -67,6 +67,7 @@ Frontend odpowiada za interfejs użytkownika, obsługę sesji, zarządzanie zada
 
 | Komponent | Funkcja |
 |---|---|
+| `main.tsx` | Punkt wejściowy aplikacji React: inicjalizuje renderowanie `App` i ładuje arkusze stylów oraz fonty. |
 | `App.tsx` | Główny widok aplikacji, logowanie, zarządzanie sesją, nawigacja i dostęp zależny od roli. |
 | `Dashboard.tsx` | Lista materiałów, wyszukiwanie, filtrowanie statusów, statystyki i ustawienia. |
 | `ImportForm.tsx` | Import plików, wybór cech anonimizacji i profilu reportera oraz sprawdzanie dostępności adapterów. |
@@ -81,6 +82,7 @@ Frontend odpowiada za interfejs użytkownika, obsługę sesji, zarządzanie zada
 | `RetentionSettings.tsx` | Konfiguracja retencji przez administratora. |
 | `OperationalStatistics.tsx` | Prezentacja statystyk przetwarzania. |
 | `ThemeToggle.tsx` | Przełączanie motywu jasnego i ciemnego. |
+| `EditorIcons.tsx` | Zestaw ikon SVG wykorzystywanych w edytorze, m.in. do wyboru i rysowania masek, cofania zmian, odtwarzania oraz obsługi narzędzi. |
 
 ### Moduły pomocnicze
 

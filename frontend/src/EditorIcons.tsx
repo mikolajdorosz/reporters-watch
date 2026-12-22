@@ -147,3 +147,8 @@ export const IconZoomOut = () => (
     <path d="M5 12h14" />
   </Icon>
 );
+export const IconLock = () => (
+  <Icon>
+    <path d="M6 11h12v9H6zM9 11V8a3 3 0 016 0v3" />
+  </Icon>
+);

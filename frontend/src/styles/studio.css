@@ -662,7 +662,7 @@ button.review-segment[aria-pressed="true"] {
   --tools-w: 72px;
   --insp-w: clamp(240px, 26vw, 340px);
   --gutter: 7px;
-  --dock-h: clamp(150px, 29vh, 300px);
+  --dock-h: clamp(200px, 34vh, 340px);
 }
 .editor-visually-hidden {
   position: absolute;
@@ -1130,7 +1130,7 @@ body:has(.editor-resizer[data-active="true"]) {
 }
 @media (max-height: 700px) and (min-width: 901px) {
   .editor-workspace {
-    --dock-h: clamp(130px, 26vh, 220px);
+    --dock-h: clamp(170px, 30vh, 240px);
   }
   .editor-tools .editor-tool {
     min-height: 44px;
@@ -1410,5 +1410,288 @@ body:has(.editor-resizer[data-active="true"]) {
   }
   .editor-toolbar .editor-decision {
     margin-left: 0;
+  }
+}
+
+/* ======================================================================
+   Iteracja 4: transport w panelu osi, scena, ujednolicone listy i dialogi
+   ====================================================================== */
+:root {
+  --stage-bg: #e3dfd2;
+  --stage-dot: rgb(0 0 0 / 0.13);
+  --stage-edge: rgb(0 0 0 / 0.1);
+}
+:root[data-theme="dark"] {
+  --stage-bg: #131312;
+  --stage-dot: rgb(255 255 255 / 0.07);
+  --stage-edge: rgb(0 0 0 / 0.55);
+}
+.editor-monitor {
+  position: relative;
+  background: var(--stage-bg);
+  color: var(--ink);
+}
+.editor-screen {
+  background:
+    radial-gradient(ellipse at center, transparent 55%, var(--stage-edge) 130%),
+    radial-gradient(circle, var(--stage-dot) 1px, transparent 1.3px) 0 0 / 18px
+      18px,
+    var(--stage-bg);
+}
+.editor-monitor:fullscreen,
+.editor-monitor:fullscreen .editor-screen {
+  background: var(--stage-bg);
+}
+
+/* transport: wspólny wygląd w panelu osi i jako nakładka */
+.editor-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 8px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+.editor-transport .editor-tool {
+  --btn-fg: var(--ink);
+  --btn-line: var(--rule-strong);
+  min-height: 32px;
+}
+.editor-transport .editor-tool:hover:not(:disabled) {
+  --btn-bg: var(--surface-2);
+  --btn-line: var(--ink-3);
+}
+.editor-transport output {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.editor-transport-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.editor-play {
+  --btn-bg: var(--ink) !important;
+  --btn-fg: var(--paper) !important;
+  --btn-line: var(--ink) !important;
+  min-width: 44px;
+}
+.editor-transport[data-overlay="true"] {
+  position: absolute;
+  inset: auto 14px 14px;
+  z-index: 6;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-3);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-pop);
+}
+.editor-monitor:fullscreen .editor-screen {
+  position: absolute;
+  inset: 0;
+}
+.editor-dock {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.editor-dock-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+}
+.editor-menu-help {
+  width: 100%;
+  justify-content: flex-start;
+}
+.editor-menu-list button[aria-pressed="true"] {
+  justify-content: space-between;
+  --btn-bg: var(--ink);
+  --btn-fg: var(--paper);
+  --btn-line: var(--ink);
+}
+
+/* listy masek i chronionych przedziałów: jeden wzór */
+.editor-properties .editor-protected,
+.editor-properties .editor-pending-protected {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.editor-properties .editor-protected.editor-mask-list {
+  gap: 6px;
+}
+.editor-mask-item .ico {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  flex: none;
+}
+.editor-mask-item {
+  gap: 8px;
+}
+.editor-mask-item > small {
+  margin-left: auto;
+}
+.editor-mask-item.static {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12.5px;
+}
+.editor-pending-protected .editor-tool {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  justify-content: flex-start;
+  font-size: 12.5px;
+}
+.editor-properties-heading h3 {
+  margin: 0;
+}
+
+/* ujednolicone okna dialogowe (zapis, odzyskiwanie, dostęp do fragmentu) */
+.recovery-dialog[open],
+.editor-workflow-dialog[open] {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.recovery-dialog h2,
+.editor-workflow-dialog h3,
+.editor-workflow-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.recovery-dialog p,
+.editor-workflow-dialog p {
+  margin: 0;
+  font-size: 13px;
+}
+.recovery-dialog form,
+.editor-workflow-dialog form {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+.recovery-dialog label,
+.editor-workflow-dialog label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.recovery-dialog label:has(> input[type="checkbox"]),
+.editor-workflow-dialog label:has(> input[type="checkbox"]) {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-2);
+  background: var(--paper);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.recovery-dialog input[type="checkbox"],
+.editor-workflow-dialog input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+}
+.recovery-dialog .editor-dialog-actions,
+.editor-workflow-dialog .editor-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+
+/* panel odzyskiwania oryginału: jeden wygląd w edytorze i w widoku zadania */
+.editor-extras .material-metadata,
+.editor-extras .material-recovery {
+  padding: 16px 18px;
+  background: var(--surface);
+}
+.editor-extras {
+  display: grid;
+  gap: 10px;
+  min-width: 300px;
+}
+.editor-extras .material-metadata dl {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 18px;
+}
+
+@media (max-width: 900px) {
+  .editor-transport[data-overlay="true"] {
+    inset: auto 8px 8px;
+  }
+}
+
+/* ======================================================================
+   Iteracja 5: układ przycisków (wiersz materiału + pasek narzędzi)
+   ====================================================================== */
+.editor-toolbar .editor-group-view {
+  margin-left: auto;
+}
+.editor-toolbar .editor-decision {
+  margin-left: 0;
+  flex-wrap: nowrap;
+}
+.editor-toolbar .editor-group-view + .editor-decision {
+  padding-left: 14px;
+  border-left: 1px solid var(--rule-strong);
+}
+.editor-toolbar {
+  position: relative;
+  z-index: 8;
+}
+.editor-workspace[data-expanded="true"] .editor-top {
+  display: none;
+}
+.editor-extras {
+  min-width: 0;
+}
+.editor-popover-panel:has(.editor-extras) {
+  width: min(460px, 92vw);
+  max-width: min(460px, 92vw);
+}
+.editor-extras .operational-stats dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editor-extras .operational-stats dl > div {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.editor-extras .operational-stats dd {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.editor-extras .operational-stats > p {
+  margin: 6px 0 10px;
+}
+@media (max-width: 1280px) {
+  .editor-toolbar .editor-decision .lbl {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .editor-toolbar .editor-group-view {
+    margin-left: 0;
+  }
+  .editor-toolbar .editor-group-view + .editor-decision {
+    padding-left: 0;
+    border-left: 0;
   }
 }

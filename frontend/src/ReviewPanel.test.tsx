@@ -305,9 +305,7 @@ it("reports media playback errors without an original fallback", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent(
     "Brak podglądu oryginału",
   );
-  expect(
-    screen.getByRole("button", { name: "Rysuj" }),
-  ).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Rysuj" })).toBeDisabled();
 });
 it("handles protected review session expiration", async () => {
   vi.spyOn(api, "getReview").mockRejectedValue(

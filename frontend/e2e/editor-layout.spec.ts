@@ -247,7 +247,7 @@ test("one player+timeline column: no duplicate scrubber, ±5 s, diagnostics in t
   await expect(page.locator(".review-time")).toHaveCount(0);
   await expect(
     page
-      .locator(".editor-monitor")
+      .locator(".editor-dock")
       .getByRole("button", { name: "Przewiń o 5 sekund" }),
   ).toBeVisible();
   await expect(page.locator(".editor-dock .review-diagnostics")).toHaveCount(0);
@@ -258,4 +258,83 @@ test("one player+timeline column: no duplicate scrubber, ±5 s, diagnostics in t
   for (const name of ["Zaznacz", "Rysuj", "Cofnij", "Ponów", "Odrzuć zmiany"]) {
     await expect(toolbar.getByRole("button", { name })).toBeVisible();
   }
+});
+
+test("transport lives in the timeline panel, as overlay when it is hidden; no duplicates", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  const seek = page.getByRole("slider", { name: "Przewijanie odtwarzacza" });
+  await expect(seek).toHaveCount(1);
+  await expect(page.locator(".editor-dock .editor-transport")).toHaveCount(1);
+  await expect(page.locator(".editor-monitor .editor-transport")).toHaveCount(
+    0,
+  );
+  // play pomiędzy −5 s i +5 s
+  const labels = await page
+    .locator(".editor-transport-main button")
+    .evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label")));
+  expect(labels).toEqual([
+    "Cofnij o 5 sekund",
+    "Odtwórz",
+    "Przewiń o 5 sekund",
+  ]);
+  // ukryta oś: ta sama nakładka na materiale
+  await page.keyboard.press("t");
+  await expect(seek).toHaveCount(1);
+  await expect(
+    page.locator('.editor-monitor .editor-transport[data-overlay="true"]'),
+  ).toHaveCount(1);
+  await page.keyboard.press("t");
+  await expect(page.locator(".editor-dock .editor-transport")).toHaveCount(1);
+  // widok: zaznaczony aktualny preset, skróty w menu „⋯”
+  await page
+    .getByRole("button", { name: "Widok", exact: false })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Montaż", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Skróty klawiszowe" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Skróty klawiszowe" }),
+  ).toBeVisible();
+});
+
+test("button layout: view group in the toolbar; expand hides the material row; Esc restores", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  const toolbar = page.locator(".editor-toolbar");
+  for (const name of [
+    "Widok",
+    "Rozszerz edytor",
+    "Skróty klawiszowe",
+    "Zapisz wszystkie korekty",
+  ]) {
+    await expect(toolbar.getByRole("button", { name })).toBeVisible();
+  }
+  await expect(
+    page.locator(".editor-top").getByRole("button", { name: "Widok" }),
+  ).toHaveCount(0);
+  await toolbar.getByRole("button", { name: "Rozszerz edytor" }).click();
+  await expect(page.locator(".editor-top")).toBeHidden();
+  await expect(toolbar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".editor-top")).toBeVisible();
+  // menu „⋯”: szczegóły mieszczą się w oknie
+  await page
+    .locator(".editor-top")
+    .getByRole("button", { name: "Więcej opcji materiału" })
+    .click();
+  await page.getByText("Szczegóły materiału i retencja").click();
+  const panel = page.locator(".editor-popover-panel");
+  const box = (await panel.boundingBox())!;
+  expect(box.width).toBeGreaterThan(400);
+  expect(await panel.evaluate((n) => n.scrollWidth <= n.clientWidth + 1)).toBe(
+    true,
+  );
 });
